@@ -71,16 +71,21 @@ if ! python3 -c "import socket, sys; socket.getaddrinfo(sys.argv[1], None)" "$RE
     exit 1
 fi
 
-# Modo híbrido (ou "ambos", em que o aluno escolhe): chave do Jev e artefatos do modelo (gerados no laboratório,
-# fora do git).
+# Modo híbrido (ou "ambos", em que o aluno escolhe): chave do provedor de decisão e artefatos do modelo
+# (gerados no laboratório, fora do git).
 CORRECTION_MODE="${CORRECTION_MODE:-llm}"
+DECISION_PROVIDER="${DECISION_PROVIDER:-gemini_decision_2}"
 ARTIFACTS_DIR=../src/correction/hybrid/artifacts
 if [ "$CORRECTION_MODE" != "llm" ]; then
-    : "${JEV_API_KEY:?CORRECTION_MODE=$CORRECTION_MODE exige JEV_API_KEY no .env}"
+    if [ "$DECISION_PROVIDER" = "jev" ]; then
+        : "${JEV_API_KEY:?CORRECTION_MODE=$CORRECTION_MODE com DECISION_PROVIDER=jev exige JEV_API_KEY no .env}"
+    else
+        : "${GOOGLE_API_KEY:?CORRECTION_MODE=$CORRECTION_MODE com DECISION_PROVIDER=$DECISION_PROVIDER exige GOOGLE_API_KEY no .env}"
+    fi
     for f in model.joblib questions.json checklist.json meta.json; do
         if [ ! -f "$ARTIFACTS_DIR/$f" ]; then
             echo "ERRO: CORRECTION_MODE=$CORRECTION_MODE, mas falta $ARTIFACTS_DIR/$f" >&2
-            echo "      (gere com _local/scripts/jev_v4_export.py ou use CORRECTION_MODE=llm)" >&2
+            echo "      (gere com _local/scripts/gd2_export.py ou use CORRECTION_MODE=llm)" >&2
             exit 1
         fi
     done
@@ -228,6 +233,8 @@ OUTPUTS=$(az deployment group create \
         correctionModel="${CORRECTION_MODEL:-deepseek-flash}" \
         correctionEffort="${CORRECTION_EFFORT:-high}" \
         correctionMode="${CORRECTION_MODE:-llm}" \
+        decisionProvider="${DECISION_PROVIDER:-gemini_decision_2}" \
+        decisionModel="${DECISION_MODEL:-gemini-decision-2}" \
         jevModel="${JEV_MODEL:-jev-1.14.0}" \
         jevApiKey="${JEV_API_KEY:-}" \
         deepseekApiKey="${DEEPSEEK_API_KEY:-}" \

@@ -34,7 +34,9 @@ MEMORY.md
 # Gerados por _local/scripts/jev_v4_export.py — fora do repo público de propósito.
 src/correction/hybrid/artifacts/
 
-# Respostas do Jev para o corpus do notebook: não são redistribuídas; cada um coleta as suas com a própria chave
-# da API (notebooks/coletar_jev.py).
+# Respostas dos provedores de decisão para o corpus do notebook: não são redistribuídas; cada um coleta as
+# suas com a própria chave da API (notebooks/coletar_decisoes.py).
+notebooks/data/essaybr_decisao.csv.gz
+notebooks/data/decisao_respostas/
 notebooks/data/essaybr_jev.csv.gz
 notebooks/data/jev_respostas/

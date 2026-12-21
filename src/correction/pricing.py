@@ -36,6 +36,12 @@ _ALIASES = {"deepseek-v4-flash": "deepseek-flash", "deepseek-v4-flash-vision-exp
 _PEAK_HOURS_UTC = ((1, 4), (6, 10))
 
 JEV_USD_PER_M_INPUT = 0.042
+GEMINI_DECISION_2_USD_PER_M_INPUT = 0.10
+_DECISION_PRICES: dict[str, float] = {
+    "gemini_decision_2": GEMINI_DECISION_2_USD_PER_M_INPUT,
+    "gd2": GEMINI_DECISION_2_USD_PER_M_INPUT,
+    "jev": JEV_USD_PER_M_INPUT,
+}
 
 
 def price_window(when: datetime | None = None) -> str:
@@ -70,6 +76,11 @@ def llm_cost(
     return parts
 
 
-def jev_cost(input_tokens: int) -> dict[str, float]:
-    cost = input_tokens * JEV_USD_PER_M_INPUT / 1e6
+def decision_cost(provider: str, input_tokens: int) -> dict[str, float]:
+    rate = _DECISION_PRICES.get(provider.strip().lower(), 0.0)
+    cost = input_tokens * rate / 1e6
     return {"input": cost, "total": cost}
+
+
+def jev_cost(input_tokens: int) -> dict[str, float]:
+    return decision_cost("jev", input_tokens)

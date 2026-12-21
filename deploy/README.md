@@ -123,8 +123,9 @@ O script cria o resource group, builda a imagem localmente, envia para o
 Container App sempre subir uma revisão nova), aplica o `main.bicep` e registra o
 webhook do Telegram. Ao fim ele imprime a URL do app, a imagem e o comando de logs.
 
-> **Modo híbrido (`CORRECTION_MODE=hibrido` no `.env`):** o script exige o
-> `JEV_API_KEY` e os 4 artefatos do modelo em `src/correction/hybrid/artifacts/`
+> **Modo híbrido (`CORRECTION_MODE=hibrido` ou `ambos` no `.env`):** o script exige a
+> chave do provedor de decisão (`GOOGLE_API_KEY` para `DECISION_PROVIDER=gemini_decision_2`,
+> padrão, ou `JEV_API_KEY` para `jev`) e os 4 artefatos do modelo em `src/correction/hybrid/artifacts/`
 > (gerados no laboratório). O modelo **nunca vai na imagem**, que é pública: o
 > `.dockerignore` exclui a pasta, e o script confere a imagem antes do push. Depois
 > do Bicep, ele envia os arquivos para o contêiner **privado** `hybrid-artifacts`

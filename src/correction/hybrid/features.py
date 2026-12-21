@@ -87,20 +87,26 @@ def word_count(texto: str) -> int:
     return len(texto.split())
 
 
-# ── Respostas do Jev ─────────────────────────────────────────────────────────
+# ── Respostas do provedor de decisão (GD2 / Jev / qualquer IDecisionClient) ──
 
 
-def jev_features(answers: dict) -> dict[str, float]:
-    """Respostas cruas → colunas `jev_*` (Choice vira uma coluna `jev_tipo_<opção>` por opção)."""
+def decision_features(answers: dict, prefix: str = "dec") -> dict[str, float]:
+    """Respostas cruas → colunas `<prefix>_*` (Choice vira uma coluna `<prefix>_tipo_<opção>` por opção)."""
     out: dict[str, float] = {}
     for k, v in answers.items():
         if isinstance(v, dict):
             for opt, p in v["probabilities"].items():
-                out[f"jev_tipo_{opt}"] = float(p)
+                out[f"{prefix}_tipo_{opt}"] = float(p)
         else:
-            out[f"jev_{k}"] = float(v)
-    # Nome antigo que o JEV_DOM usa (a pergunta foi renomeada na v3) — ver `with_alias` no laboratório.
-    out.setdefault("jev_c2_repertorio_externo", out.get("jev_c2_repertorio_presente", 0.0))
+            out[f"{prefix}_{k}"] = float(v)
+    return out
+
+
+def jev_features(answers: dict) -> dict[str, float]:
+    """Alias retrocompatível (`jev_*`) para modelos/scripts legados do Jev."""
+    out = decision_features(answers, prefix="jev")
+    if "jev_c2_repertorio_presente" in out:
+        out.setdefault("jev_c2_repertorio_externo", out["jev_c2_repertorio_presente"])
     return out
 
 
@@ -173,33 +179,55 @@ def engineered(tema: str, redacao: str, det: dict[str, float], jv: dict[str, flo
         "eng_hapax_ratio": hapax,
     }
 
-    sc = [jv[f"jev_score_c{i}"] for i in range(1, 6)]
-    rec = jv["jev_c2_aborda_recorte_completo"]
-    c2_gate = rec * (1.0 - jv["jev_triagem_fuga_total"]) * jv["jev_c2_tipo_dissertativo_argumentativo"]
-    ag, ac, md, ef = (jv[f"jev_c5_{k}"] for k in ("agente_especifico", "acao", "modo_meio", "efeito"))
-    noul_vals = [v for k, v in jv.items() if k.startswith("jev_") and 0.0 <= v <= 1.0 and "score_" not in k]
-    feats.update(
-        {
-            "eng_jev_mean": float(_mean(sc)),
-            "eng_jev_min": float(min(sc)),
-            "eng_jev_std": float(_pstd(sc)),
-            "eng_jev_unc": float(_mean([4.0 * p * (1.0 - p) for p in noul_vals])),
-            "eng_jev_c2_gate": c2_gate,
-            "eng_jev_sc2_gated": jv["jev_score_c2"] * rec,
-            "eng_jev_sc3_gated": jv["jev_score_c3"] * rec,
-            "eng_jev_sc5_gated": jv["jev_score_c5"] * rec,
-            "eng_jev_c5_soft": jv["jev_c5_tem_proposta"]
-            * (ag + ac + md + ef + (ag * ac * md * ef) * jv["jev_c5_detalhamento"]),
-            "eng_jev_c2_rep_chain": jv["jev_c2_repertorio_externo"]
-            + jv["jev_c2_repertorio_legitimado"]
-            + jv["jev_c2_repertorio_produtivo"],
-        }
-    )
+    # Combinações agnósticas do provedor (`dec_*` ou legado `jev_*`): funcionam com 33 ou 59 perguntas.
+    pref = "dec_" if "dec_score_c1" in jv else "jev_"
+    sc = [jv[f"{pref}score_c{i}"] for i in range(1, 6)]
+    noul_vals = [v for k, v in jv.items() if k.startswith(pref) and 0.0 <= v <= 1.0 and "score_" not in k]
+    ag_pres = jv.get(f"{pref}c5_agente_presente", 0.0)
+    ac = jv.get(f"{pref}c5_acao", 0.0)
+    md = jv.get(f"{pref}c5_modo_meio", 0.0)
+    ef = jv.get(f"{pref}c5_efeito", 0.0)
+    det_c5 = jv.get(f"{pref}c5_detalhamento", 0.0)
+    tem_prop = jv.get(f"{pref}c5_tem_proposta", 0.0)
+    rep_pres = jv.get(f"{pref}c2_repertorio_presente", jv.get(f"{pref}c2_repertorio_externo", 0.0))
+    rep_leg = jv.get(f"{pref}c2_repertorio_legitimado", 0.0)
+    rep_prod = jv.get(f"{pref}c2_repertorio_produtivo", 0.0)
+
+    dec_dom = {
+        "eng_dec_mean": float(_mean(sc)),
+        "eng_dec_min": float(min(sc)),
+        "eng_dec_std": float(_pstd(sc)),
+        "eng_dec_unc": float(_mean([4.0 * p * (1.0 - p) for p in noul_vals])) if noul_vals else 0.0,
+        "eng_dec_c5_soft": tem_prop * (ag_pres + ac + md + ef + (ag_pres * ac * md * ef) * det_c5),
+        "eng_dec_c2_rep_chain": rep_pres + rep_leg + rep_prod,
+    }
+    feats.update(dec_dom)
+
+    # Combinações legadas (`eng_jev_*`) para retrocompatibilidade com modelos Jev de 59 perguntas.
+    if f"{pref}c2_aborda_recorte_completo" in jv and f"{pref}triagem_fuga_total" in jv:
+        rec = jv[f"{pref}c2_aborda_recorte_completo"]
+        ag_esp = jv.get(f"{pref}c5_agente_especifico", ag_pres)
+        c2_gate = rec * (1.0 - jv[f"{pref}triagem_fuga_total"]) * jv[f"{pref}c2_tipo_dissertativo_argumentativo"]
+        feats.update(
+            {
+                "eng_jev_mean": dec_dom["eng_dec_mean"],
+                "eng_jev_min": dec_dom["eng_dec_min"],
+                "eng_jev_std": dec_dom["eng_dec_std"],
+                "eng_jev_unc": dec_dom["eng_dec_unc"],
+                "eng_jev_c2_gate": c2_gate,
+                "eng_jev_sc2_gated": jv[f"{pref}score_c2"] * rec,
+                "eng_jev_sc3_gated": jv[f"{pref}score_c3"] * rec,
+                "eng_jev_sc5_gated": jv[f"{pref}score_c5"] * rec,
+                "eng_jev_c5_soft": tem_prop * (ag_esp + ac + md + ef + (ag_esp * ac * md * ef) * det_c5),
+                "eng_jev_c2_rep_chain": dec_dom["eng_dec_c2_rep_chain"],
+            }
+        )
     return feats
 
 
 def all_features(tema: str, redacao: str, answers: dict) -> dict[str, float]:
-    """Todas as colunas que o modelo pode pedir (o artefato define quais e em que ordem)."""
+    """Todas as colunas que o modelo pode pedir (o artefato `model.joblib` define quais e em que ordem)."""
     det = {k: float(v) for k, v in extrai(redacao).items()}
+    dv = decision_features(answers, prefix="dec")
     jv = jev_features(answers)
-    return {**det, **jv, **engineered(tema, redacao, det, jv)}
+    return {**det, **dv, **jv, **engineered(tema, redacao, det, dv)}

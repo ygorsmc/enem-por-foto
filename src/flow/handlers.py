@@ -98,8 +98,10 @@ def _consent_terms() -> str:
     else:
         template = m.CONSENT_TERMS_HIBRIDO if modes[0] == "hibrido" else m.CONSENT_TERMS_LLM
     provider = settings.CORRECTION_PROVIDER
+    decision_provider = settings.DECISION_PROVIDER
     return template.format(
         llm=m.LLM_PROVIDER_LABELS.get(provider, f"*{provider}*"),
+        decision=m.DECISION_PROVIDER_LABELS.get(decision_provider, f"*{decision_provider}*"),
         minutos=settings.FLOW_TTL_SECONDS // 60,
     )
 

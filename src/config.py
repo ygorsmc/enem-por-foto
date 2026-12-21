@@ -70,10 +70,15 @@ class Settings(BaseSettings):
     MARITACA_API_KEY: str = Field(default="")
 
     # Modo da correção: "llm" (o LLM dá a nota e o feedback — padrão), "hibrido" (a nota vem do modelo
-    # calibrado sobre as respostas do Jev, ver src/correction/hybrid/, e o LLM só escreve o feedback) ou "ambos"
-    # (o aluno escolhe a cada correção, com um botão para cada modo).
+    # calibrado sobre as respostas do provedor de decisão, ver src/correction/hybrid/, e o LLM só escreve o
+    # feedback) ou "ambos" (o aluno escolhe a cada correção, com um botão para cada modo).
     CORRECTION_MODE: str = Field(default="llm")
-    JEV_API_KEY: str = Field(default="")  # TypeSafe AI (Jev) — só usado no modo híbrido
+    # Provedor de decisão do modo híbrido (plugável — ver src/correction/hybrid/decision_factory.py):
+    #   "gemini_decision_2" (padrão): Google Decisions API, usa GOOGLE_API_KEY
+    #   "jev": TypeSafe AI, usa JEV_API_KEY
+    DECISION_PROVIDER: str = Field(default="gemini_decision_2")
+    DECISION_MODEL: str = Field(default="gemini-decision-2")
+    JEV_API_KEY: str = Field(default="")  # TypeSafe AI (Jev) — só usado quando DECISION_PROVIDER=jev
     JEV_MODEL: str = Field(default="jev-1.14.0")
     # Só na nuvem: link SAS (só leitura) do contêiner privado do Blob com os artefatos do modelo; criado pelo
     # deploy (Bicep). Local, os artefatos vêm da pasta montada pelo docker-compose e isto fica vazio.

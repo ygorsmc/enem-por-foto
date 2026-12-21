@@ -11,6 +11,14 @@ import src.correction.hybrid.jev as jev
 import src.correction.hybrid.pipeline as pipeline
 from src.config import settings
 from src.correction import corrector
+from src.correction.hybrid.decision_factory import get_decision_client
+from src.correction.hybrid.decision_interfaces import (
+    DecisionBlockedError,
+    to_gemini_questions,
+    to_jev_questions,
+)
+from src.correction.hybrid.decision_providers.gemini_decision import GeminiDecisionClient
+from src.correction.hybrid.decision_providers.jev import JevDecisionClient
 from src.correction.hybrid.features import all_features, normalize_ocr_text
 from src.correction.hybrid.scoring import checklist_hits, evaluate_gate, pistas_text, reconcile_qp
 
@@ -154,11 +162,60 @@ class TestScoring:
         for col in (
             "det_n_palavras",
             "eng_tema_cov_all",
+            "eng_dec_mean",
+            "eng_dec_c5_soft",
+            "dec_tipo_carta",
+            "dec_score_c3",
             "eng_jev_c2_gate",
             "jev_tipo_carta",
             "jev_score_c3",
         ):
             assert col in f
+
+    def test_features_funciona_com_conjunto_enxuto_33(self):
+        enxuto = _answers()
+        for k in ("c2_aborda_recorte_completo", "triagem_fuga_total", "c5_agente_especifico"):
+            enxuto.pop(k, None)
+        f = all_features("Educação no Brasil", normalize_ocr_text(OCR_TABELA), enxuto)
+        assert "eng_dec_mean" in f and "eng_dec_c5_soft" in f and "eng_dec_c2_rep_chain" in f
+        assert "eng_jev_c2_gate" not in f
+
+    def test_portao_respeita_thresholds_calibrados_gd2(self):
+        # Com thresholds do GD2 (diss=0.1, fuga=0.3), 0.25 em diss e 0.4 em fuga NÃO zeram.
+        ans = _answers(c2_tipo_dissertativo_argumentativo=0.25, tema_assunto_ref=0.4)
+        assert evaluate_gate(ans, 300)[0] is not None
+        assert evaluate_gate(ans, 300, thresholds={"fuga": 0.3, "diss": 0.1})[0] is None
+        assert evaluate_gate(_answers(c2_tipo_dissertativo_argumentativo=0.05), 300, thresholds={"fuga": 0.3, "diss": 0.1})[0] is not None
+
+
+class TestDecisionProviders:
+    def test_factory_seleciona_provedor(self, monkeypatch):
+        monkeypatch.setattr(settings, "DECISION_PROVIDER", "gemini_decision_2")
+        assert isinstance(get_decision_client(), GeminiDecisionClient)
+        assert isinstance(get_decision_client("jev"), JevDecisionClient)
+        with pytest.raises(ValueError):
+            get_decision_client("invalido")
+
+    def test_conversores_entre_formatos_jev_e_gemini(self):
+        legado_jev = {
+            "q_noul": {
+                "type": "noul",
+                "instructions": {"pergunta": "Tem tese?", "inspecionar": "`redacao`"},
+                "criteria": {"true": {"o_que_e": "Sim"}, "false": {"o_que_e": "Não"}},
+            },
+            "q_score": {
+                "type": "score",
+                "instructions": {"pergunta": "Nota?"},
+                "criteria": [{"situacao": "Baixo.", "sinais": ["S1."]}, {"situacao": "Alto.", "sinais": ["S2."]}],
+            },
+        }
+        gd2 = to_gemini_questions(legado_jev)
+        assert isinstance(gd2["q_noul"]["instructions"], str)
+        assert gd2["q_noul"]["criteria"] == {"true_description": "Sim", "false_description": "Não"}
+        assert gd2["q_score"]["criteria"] == ["Baixo. Sinais: S1.", "Alto. Sinais: S2."]
+        # E o conversor do Jev aceita o formato canônico do GD2 de volta sem erro:
+        volta_jev = to_jev_questions(gd2)
+        assert volta_jev["q_noul"]["criteria"] == {"true": "Sim", "false": "Não"}
 
 
 class _FakeCorrector:
@@ -171,15 +228,36 @@ class _FakeCorrector:
         return self.resposta
 
 
-class TestPipeline:
-    def _patch(self, monkeypatch, answers: dict, levels: list[int], resposta: str) -> _FakeCorrector:
-        async def fake_jev(tema, redacao):
-            return answers
+class _FakeDecisionClient:
+    provider_name = "fake_decision"
+    model_name = "fake-v1"
 
+    def __init__(self, answers: dict | None = None, error: Exception | None = None):
+        self._answers = answers
+        self._error = error
+
+    async def evaluate(self, tema: str, redacao: str) -> dict:
+        if self._error is not None:
+            raise self._error
+        return self._answers or {}
+
+
+class TestPipeline:
+    def _patch(
+        self,
+        monkeypatch,
+        answers: dict | None,
+        levels: list[int],
+        resposta: str,
+        error: Exception | None = None,
+        meta: dict | None = None,
+    ) -> _FakeCorrector:
         fake = _FakeCorrector(resposta)
-        monkeypatch.setattr(pipeline, "ask_jev", fake_jev)
+        client = _FakeDecisionClient(answers=answers, error=error)
+        monkeypatch.setattr(pipeline, "get_decision_client", lambda: client)
         monkeypatch.setattr(pipeline, "predict_levels", lambda feats, redacao: list(levels))
         monkeypatch.setattr(pipeline.artifacts, "checklist", lambda: ITEMS)
+        monkeypatch.setattr(pipeline.artifacts, "meta", lambda: meta or {})
         monkeypatch.setattr(pipeline, "get_corrector", lambda: fake)
         return fake
 
@@ -201,6 +279,18 @@ class TestPipeline:
         fake = self._patch(monkeypatch, _answers(c5_viola_direitos_humanos=0.9), [3, 4, 3, 3, 2], "ok")
         run(pipeline.correct_hybrid("X", "Tema", TEXTO_LONGO))
         assert "• C5: 0/200" in fake.recebido and "• Total: 520/1000" in fake.recebido
+
+    def test_fallback_para_llm_quando_prohibited_content(self, monkeypatch):
+        fake = self._patch(
+            monkeypatch,
+            answers=None,
+            levels=[3, 3, 3, 3, 3],
+            resposta="**Nota** pelo LLM",
+            error=DecisionBlockedError("prohibited_content"),
+        )
+        out = run(pipeline.correct_hybrid("BLOCO-ENTRADA", "Tema", TEXTO_LONGO))
+        assert fake.recebido == "BLOCO-ENTRADA"
+        assert out == "*Nota* pelo LLM"
 
 
 class TestModeDispatch:

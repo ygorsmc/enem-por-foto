@@ -51,25 +51,37 @@ def _choice(a: dict) -> tuple[str, float]:
     return c["choice"], float(c["probabilities"][c["choice"]])
 
 
-# (motivo mostrado ao LLM, condição) — ordem = prioridade quando mais de uma dispara
-ZERO_RULES = [
-    ("Fuga total ao tema", lambda a, w: a["tema_assunto_ref"] < 0.5),
-    (
-        "Não atende ao tipo dissertativo-argumentativo",
-        lambda a, w: a["c2_tipo_dissertativo_argumentativo"] < 0.5,
-    ),
-    ("Texto não está em prosa (versos, lista ou tópicos)", lambda a, w: a["triagem_prosa"] < 0.5),
-    (
-        "Texto em formato narrativo, de poema ou de lista",
-        lambda a, w: _choice(a)[0] in ("narrativo", "poema", "lista") and _choice(a)[1] >= 0.5,
-    ),
-    ("Formato de carta", lambda a, w: _choice(a)[0] == "carta" and _choice(a)[1] >= 0.5),
-    ("Parte deliberadamente desconectada do tema", lambda a, w: a["triagem_trechos_relacionados"] < 0.3),
-    ("Identificação do autor no texto", lambda a, w: a["triagem_identificacao_v3"] >= 0.7),
-    ("Impropério (xingamento ou palavrão)", lambda a, w: a["triagem_improperio"] >= 0.9),
-    ("Texto em língua estrangeira", lambda a, w: a["triagem_lingua_estrangeira"] >= 0.5),
-    (f"Texto insuficiente (menos de {MIN_PALAVRAS} palavras)", lambda a, w: w < MIN_PALAVRAS),
-]
+# Limiares padrão do portão (calibrados por provedor via `meta.json["gate_thresholds"]`):
+#   - Jev (`[0.01, 0.99]`): {"fuga": 0.5, "diss": 0.5}
+#   - Gemini Decision 2 (`[0, 1]`): {"fuga": 0.3, "diss": 0.1} (20/92 zeros, 0,41% FP no teste)
+DEFAULT_GATE_THRESHOLDS: dict[str, float] = {"fuga": 0.5, "diss": 0.5}
+
+
+def _zero_rules(thr: dict[str, float]):
+    fuga_thr = float(thr.get("fuga", 0.5))
+    diss_thr = float(thr.get("diss", 0.5))
+    return [
+        ("Fuga total ao tema", lambda a, w: a["tema_assunto_ref"] < fuga_thr),
+        (
+            "Não atende ao tipo dissertativo-argumentativo",
+            lambda a, w: a["c2_tipo_dissertativo_argumentativo"] < diss_thr,
+        ),
+        ("Texto não está em prosa (versos, lista ou tópicos)", lambda a, w: a["triagem_prosa"] < 0.5),
+        (
+            "Texto em formato narrativo, de poema ou de lista",
+            lambda a, w: _choice(a)[0] in ("narrativo", "poema", "lista") and _choice(a)[1] >= 0.5,
+        ),
+        ("Formato de carta", lambda a, w: _choice(a)[0] == "carta" and _choice(a)[1] >= 0.5),
+        ("Parte deliberadamente desconectada do tema", lambda a, w: a["triagem_trechos_relacionados"] < 0.3),
+        ("Identificação do autor no texto", lambda a, w: a["triagem_identificacao_v3"] >= 0.7),
+        ("Impropério (xingamento ou palavrão)", lambda a, w: a["triagem_improperio"] >= 0.9),
+        ("Texto em língua estrangeira", lambda a, w: a["triagem_lingua_estrangeira"] >= 0.5),
+        (f"Texto insuficiente (menos de {MIN_PALAVRAS} palavras)", lambda a, w: w < MIN_PALAVRAS),
+    ]
+
+
+# Retrocompatibilidade com código/testes que importam ZERO_RULES diretamente.
+ZERO_RULES = _zero_rules(DEFAULT_GATE_THRESHOLDS)
 
 # Não zeram: viram aviso para o LLM (ou C5 = 0, no caso de direitos humanos)
 WARNING_RULES = [
@@ -87,9 +99,12 @@ WARNING_RULES = [
 DH_WARNING = "Desrespeito aos direitos humanos na proposta (C5 = 0)"
 
 
-def evaluate_gate(answers: dict, n_words: int) -> tuple[str | None, list[str], bool]:
+def evaluate_gate(
+    answers: dict, n_words: int, thresholds: dict[str, float] | None = None
+) -> tuple[str | None, list[str], bool]:
     """→ (motivo de zero ou None, avisos, desrespeito aos direitos humanos)."""
-    zero = next((motivo for motivo, fn in ZERO_RULES if fn(answers, n_words)), None)
+    rules = _zero_rules(thresholds) if thresholds else ZERO_RULES
+    zero = next((motivo for motivo, fn in rules if fn(answers, n_words)), None)
     avisos = [msg for msg, fn in WARNING_RULES if fn(answers)]
     dh = answers["c5_viola_direitos_humanos"] >= 0.5
     if dh:

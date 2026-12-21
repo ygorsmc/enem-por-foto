@@ -82,10 +82,13 @@ param correctionProvider string = 'deepseek'
 param correctionModel string = 'deepseek-flash'
 param correctionEffort string = 'high'
 // Modo da correção: 'llm' (o LLM dá a nota), 'hibrido' (a nota vem do modelo calibrado sobre as respostas do
-// Jev e o LLM só escreve o feedback — README, "Modo híbrido") ou 'ambos' (o aluno escolhe a cada correção). O híbrido
-// e o 'ambos' exigem JEV_API_KEY e os artefatos do modelo.
+// provedor de decisão — README, "Modo híbrido") ou 'ambos' (o aluno escolhe a cada correção). O híbrido e o
+// 'ambos' exigem a chave do provedor de decisão (GOOGLE_API_KEY para gemini_decision_2 ou JEV_API_KEY para jev)
+// e os artefatos do modelo.
 @allowed([ 'llm', 'hibrido', 'ambos' ])
 param correctionMode string = 'llm'
+param decisionProvider string = 'gemini_decision_2'
+param decisionModel string = 'gemini-decision-2'
 param jevModel string = 'jev-1.14.0'
 @secure()
 param jevApiKey string = ''
@@ -287,6 +290,8 @@ var baseEnv = [
   { name: 'CORRECTION_MODEL', value: correctionModel }
   { name: 'CORRECTION_EFFORT', value: correctionEffort }
   { name: 'CORRECTION_MODE', value: correctionMode }
+  { name: 'DECISION_PROVIDER', value: decisionProvider }
+  { name: 'DECISION_MODEL', value: decisionModel }
   { name: 'JEV_MODEL', value: jevModel }
   { name: 'ADMIN_TELEGRAM_CHAT_ID', value: adminTelegramChatId }
   { name: 'USAGE_ALERT_EVERY_TOKENS', value: string(usageAlertEveryTokens) }

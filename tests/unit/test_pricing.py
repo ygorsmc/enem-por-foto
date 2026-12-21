@@ -64,3 +64,9 @@ class TestLlmCost:
 
 def test_jev_so_cobra_entrada():
     assert pricing.jev_cost(10_678)["total"] == pytest.approx(0.000448, abs=1e-6)
+
+
+def test_decision_cost_por_provedor():
+    assert pricing.decision_cost("gemini_decision_2", 5_500)["total"] == pytest.approx(0.00055, abs=1e-7)
+    assert pricing.decision_cost("jev", 10_000)["total"] == pytest.approx(0.00042, abs=1e-7)
+    assert pricing.decision_cost("desconhecido", 10_000)["total"] == 0.0

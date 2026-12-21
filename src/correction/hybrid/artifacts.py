@@ -75,9 +75,9 @@ def _path(nome: str) -> Path:
     p = ARTIFACTS_DIR / nome
     if not p.exists():
         raise ArtifactsMissingError(
-            f"{p} não existe — local: gere com `PYTHONPATH=_local/scripts _local/.venv/bin/python "
-            "_local/scripts/jev_v4_export.py`; nuvem: confira o upload do deploy.sh e HYBRID_ARTIFACTS_URL "
-            "(log hybrid_artifacts_download_failed); ou use CORRECTION_MODE=llm."
+            f"{p} não existe — local: gere com `PYTHONPATH=_local/scripts:. _local/.venv/bin/python "
+            "_local/scripts/gd2_export.py` (ou `jev_v4_export.py` para Jev); nuvem: confira o upload do "
+            "deploy.sh e HYBRID_ARTIFACTS_URL (log hybrid_artifacts_download_failed); ou use CORRECTION_MODE=llm."
         )
     return p
 
@@ -91,6 +91,15 @@ def questions_template() -> dict:
 @lru_cache(maxsize=1)
 def checklist() -> dict:
     with open(_path("checklist.json"), encoding="utf-8") as f:
+        return json.load(f)
+
+
+@lru_cache(maxsize=1)
+def meta() -> dict:
+    p = ARTIFACTS_DIR / "meta.json"
+    if not p.exists():
+        return {}
+    with open(p, encoding="utf-8") as f:
         return json.load(f)
 
 

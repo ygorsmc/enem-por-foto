@@ -17,6 +17,11 @@ LLM_PROVIDER_LABELS = {
     "openai": "*ChatGPT* (OpenAI, EUA)",
     "maritaca": "*Sabiá* (Maritaca AI, Brasil)",
 }
+DECISION_PROVIDER_LABELS = {
+    "gemini_decision_2": "*Gemini Decision* (Google, EUA)",
+    "gd2": "*Gemini Decision* (Google, EUA)",
+    "jev": "*Jev* (TypeSafe AI, EUA)",
+}
 
 CONSENT_INTRO = (
     "Olá! 👋 Eu sou o *Corretor ENEM*: corrijo redações no modelo do ENEM, com "
@@ -38,11 +43,11 @@ _CONSENT_STORAGE = (
 )
 _CONSENT_OUTRO = "• Se você tem menos de 18 anos, leia este aviso com um responsável.\n\nVocê aceita?"
 
-# Modo híbrido: a nota vem do modelo de machine learning (sobre as respostas do Jev) e o LLM só escreve o feedback.
+# Modo híbrido: a nota vem do modelo de machine learning (sobre as respostas do provedor de decisão) e o LLM só escreve o feedback.
 # Corpo do termo (sem a saudação): é o que define a versão do aceite (ver flow/handlers.py).
 CONSENT_TERMS_HIBRIDO = (
     "• Para corrigir, sua redação passa por três serviços externos: o *Mistral* "
-    "(França) lê a foto, o *Jev* (TypeSafe AI, EUA) analisa o texto e o {llm} "
+    "(França) lê a foto, o {decision} analisa o texto e o {llm} "
     "escreve os comentários.\n"
     + _CONSENT_STORAGE
     + "• A nota vem de um modelo de aprendizado de máquina treinado com milhares de "
@@ -51,7 +56,7 @@ CONSENT_TERMS_HIBRIDO = (
     + _CONSENT_OUTRO
 )
 
-# Modo llm: o próprio LLM dá a nota e escreve o feedback (o Jev não é usado).
+# Modo llm: o próprio LLM dá a nota e escreve o feedback (o provedor de decisão não é usado).
 CONSENT_TERMS_LLM = (
     "• Para corrigir, sua redação passa por dois serviços externos: o *Mistral* "
     "(França) lê a foto e o {llm} faz a correção.\n"
@@ -61,11 +66,11 @@ CONSENT_TERMS_LLM = (
     + _CONSENT_OUTRO
 )
 
-# Modo "ambos": o aluno escolhe a cada correção quem dá a nota (o Jev só entra na nota pelo modelo treinado).
+# Modo "ambos": o aluno escolhe a cada correção quem dá a nota (o provedor de decisão só entra no modelo treinado).
 CONSENT_TERMS_AMBOS = (
     "• Para corrigir, sua redação passa por serviços externos: o *Mistral* "
     "(França) lê a foto e o {llm} escreve os comentários. Se você escolher a nota "
-    "pelo modelo treinado, o *Jev* (TypeSafe AI, EUA) também analisa o texto.\n"
+    "pelo modelo treinado, o {decision} também analisa o texto.\n"
     + _CONSENT_STORAGE
     + "• Você escolhe quem dá a nota: um modelo de aprendizado de máquina treinado "
     "com milhares de redações reais corrigidas, ou a própria inteligência "

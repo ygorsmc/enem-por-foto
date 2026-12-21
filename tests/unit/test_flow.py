@@ -447,12 +447,20 @@ class TestTermoERodape:
     def test_termo_hibrido_nomeia_os_tres_servicos(self, channel, monkeypatch):
         monkeypatch.setattr(settings, "CORRECTION_MODE", "hibrido")
         monkeypatch.setattr(settings, "CORRECTION_PROVIDER", "deepseek")
+        monkeypatch.setattr(settings, "DECISION_PROVIDER", "gemini_decision_2")
         run(handlers.handle_message(channel, text_msg("oi")))
         _, body, _ = channel.sent[0]
-        for trecho in ("Mistral", "França", "Jev", "TypeSafe AI, EUA", "DeepSeek", "China", "aprendizado de máquina"):
+        for trecho in ("Mistral", "França", "Gemini Decision", "Google, EUA", "DeepSeek", "China", "aprendizado de máquina"):
             assert trecho in body
         # O prazo do texto no banco vem do TTL real do estado (expira no próprio Redis).
         assert f"até {settings.FLOW_TTL_SECONDS // 60} minutos" in body and "registro do seu aceite" in body
+
+    def test_termo_hibrido_com_jev_nomeia_typesafe(self, channel, monkeypatch):
+        monkeypatch.setattr(settings, "CORRECTION_MODE", "hibrido")
+        monkeypatch.setattr(settings, "DECISION_PROVIDER", "jev")
+        run(handlers.handle_message(channel, text_msg("oi")))
+        _, body, _ = channel.sent[0]
+        assert "Jev" in body and "TypeSafe AI, EUA" in body
         assert "{" not in body and "}" not in body
 
     def test_termo_llm_cita_o_provedor_e_nao_o_jev(self, channel, monkeypatch):
@@ -763,7 +771,7 @@ class TestDoisModos:
     def test_consent_names_both_paths(self, channel):
         run(handlers.handle_message(channel, text_msg("oi")))
         body = channel.sent[0][1]
-        assert "Mistral" in body and "Jev" in body and "Você escolhe quem dá a nota" in body
+        assert "Mistral" in body and "Gemini Decision" in body and "Você escolhe quem dá a nota" in body
 
     def test_updated_consent_fits_one_whatsapp_message(self):
         # Quem já usava o bot vê o aviso de termo novo numa mensagem só. No primeiro contato o termo dos dois modos

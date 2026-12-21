@@ -1,0 +1,325 @@
+{
+ "provedor": "gemini_decision_2",
+ "modelo": "gemini-decision-2",
+ "colunas": [
+  "dec_c1_periodos_complexos",
+  "dec_c1_registro_informal",
+  "dec_c2_estrutura_completa",
+  "dec_c2_repertorio_legitimado",
+  "dec_c2_repertorio_presente",
+  "dec_c2_repertorio_produtivo",
+  "dec_c2_tese_explicita",
+  "dec_c2_tipo_dissertativo_argumentativo",
+  "dec_c3_argumentos_desenvolvidos",
+  "dec_c3_projeto_texto_claro",
+  "dec_c4_articulacao_periodos",
+  "dec_c4_referenciacao",
+  "dec_c5_acao",
+  "dec_c5_agente_presente",
+  "dec_c5_detalhamento",
+  "dec_c5_efeito",
+  "dec_c5_modo_meio",
+  "dec_c5_tem_proposta",
+  "dec_c5_viola_direitos_humanos",
+  "dec_score_c1",
+  "dec_score_c2",
+  "dec_score_c3",
+  "dec_score_c4",
+  "dec_score_c5",
+  "dec_tema_assunto_ref",
+  "dec_tema_e_emb",
+  "dec_tipo_carta",
+  "dec_tipo_dissertativo_argumentativo",
+  "dec_tipo_expositivo",
+  "dec_tipo_lista",
+  "dec_tipo_narrativo",
+  "dec_tipo_poema",
+  "dec_triagem_identificacao_v3",
+  "dec_triagem_improperio",
+  "dec_triagem_ininteligivel",
+  "dec_triagem_lingua_estrangeira",
+  "dec_triagem_prosa",
+  "dec_triagem_trechos_relacionados"
+ ],
+ "perguntas": {
+  "score_c4": {
+   "type": "score",
+   "instructions": "Qual o nível de coesão textual na articulação das partes de `redacao`?\nInspecionar: `redacao`.\nFoco: Avaliar conectivos entre parágrafos e períodos, adequação das relações lógicas e uso de referenciação (pronomes, sinônimos) sem repetição excessiva.",
+   "criteria": [
+    "Não articula as informações. Sinais: Frases desconexas sem ligação linguística entre si.",
+    "Articulação precária. Sinais: Texto em bloco único ou com ausência generalizada de conectivos e referenciação.",
+    "Articulação insuficiente, com muitas inadequações e repertório coesivo limitado. Sinais: Conectivos usados fora da relação lógica real ou muitas repetições desnecessárias de palavras.",
+    "Articulação mediana, com algumas inadequações e repertório pouco diversificado. Sinais: Conectivos repetitivos ou falhas pontuais de ligação entre orações e parágrafos.",
+    "Boa articulação, com poucas inadequações e repertório coesivo diversificado. Sinais: Uso variado e no geral adequado de conectivos interparágrafo e referenciação.",
+    "Boa articulação em todo o texto, com repertório diversificado de recursos coesivos e sem inadequações graves. Sinais: Parágrafos e períodos articulados com variedade e precisão lógica."
+   ]
+  },
+  "score_c2": {
+   "type": "score",
+   "instructions": "Qual o nível de compreensão do tema, estrutura dissertativo-argumentativa e uso de repertório em `redacao`?\nInspecionar: `tema`, `redacao`.\nFoco: Avaliar aderência completa ao recorte do tema, defesa de ponto de vista em texto dissertativo-argumentativo e produtividade do repertório sociocultural.",
+   "criteria": [
+    "Fuga total ao `tema` ou texto não dissertativo-argumentativo. Sinais: Não trata nem do assunto geral de `tema`, ou predomina outro tipo textual (narrativo/descritivo).",
+    "Tangenciamento do `tema` ou traços constantes de outro tipo textual. Sinais: Aborda apenas o assunto genérico sem alcançar o recorte específico de `tema`.",
+    "Estrutura dissertativa insuficiente. Sinais: Falta proposição, argumentação ou conclusão reconhecíveis.",
+    "Aborda o tema com argumentação previsível e domínio mediano da estrutura. Sinais: Repertório ausente, senso comum ou repertório de bolso desconectado do argumento.",
+    "Argumentação consistente sobre o tema e bom domínio da estrutura dissertativa. Sinais: Proposição, argumentação e conclusão bem formadas, com repertório pertinente mas pouco produtivo.",
+    "Argumentação consistente com repertório sociocultural produtivo e excelente domínio da estrutura. Sinais: Repertório legítimo, pertinente ao `tema` e articulado diretamente ao argumento."
+   ]
+  },
+  "score_c3": {
+   "type": "score",
+   "instructions": "Qual o nível do projeto de texto, seleção, organização e desenvolvimento dos argumentos em `redacao`?\nInspecionar: `tema`, `redacao`.\nFoco: Avaliar a arquitetura das ideias: planejamento prévio, progressão lógica, desenvolvimento das causas/consequências e autoria própria.",
+   "criteria": [
+    "Informações não relacionadas ao `tema` e sem defesa de ponto de vista. Sinais: Ausência total de tese e de projeto argumentativo.",
+    "Pouco relacionado ao `tema`, incoerente ou sem defesa clara de ponto de vista. Sinais: Ideias soltas ou contraditórias que não sustentam uma tese.",
+    "Argumentos desorganizados ou contraditórios, presos a ideias genéricas sobre o `tema`. Sinais: Reprodução desarticulada de ideias óbvias sobre o assunto, com lacunas graves.",
+    "Argumentos previsíveis, presos a ideias genéricas sobre o `tema`, e pouco organizados. Sinais: Ideias apenas enunciadas sem aprofundamento suficiente ou sem hierarquia clara.",
+    "Projeto de texto organizado com indícios de autoria. Sinais: Argumentos bem relacionados à tese e desenvolvidos, ainda que com alguma lacuna pontual.",
+    "Projeto de texto consistente, bem organizado e com autoria evidente. Sinais: Progressão lógica clara entre introdução, desenvolvimentos e conclusão, com explicação completa dos argumentos."
+   ]
+  },
+  "c4_articulacao_periodos": {
+   "type": "score",
+   "instructions": "Em que grau as frases dentro dos parágrafos de `redacao` estão encadeadas?\nInspecionar: `redacao`.",
+   "criteria": [
+    "Frases soltas, sem conectivos nem retomadas.",
+    "Encadeamento irregular: parte das frases ligadas, parte soltas.",
+    "Frases encadeadas por conectivos e retomadas variados."
+   ]
+  },
+  "c3_projeto_texto_claro": {
+   "type": "noul",
+   "instructions": "A `redacao` demonstra planejamento prévio em que cada parágrafo cumpre uma função clara na defesa da tese?",
+   "criteria": {
+    "true_description": "É possível identificar o plano do texto, com introdução, desenvolvimento dos argumentos e conclusão articulados entre si.",
+    "false_description": "As ideias parecem enfileiradas sem hierarquia, com saltos ou falta de direção argumentativa."
+   }
+  },
+  "c2_tipo_dissertativo_argumentativo": {
+   "type": "noul",
+   "instructions": "A `redacao` é predominantemente um texto dissertativo-argumentativo?\nInspecionar: `redacao`.",
+   "criteria": {
+    "true_description": "O texto busca defender uma opinião/tese por meio de argumentos e explicações.",
+    "false_description": "Predomina relato narrativo, descrição neutra, lista de instruções ou pura exposição informativa sem defesa de tese."
+   }
+  },
+  "triagem_tipo_textual": {
+   "type": "choice",
+   "instructions": "Que tipo de texto é `redacao`?",
+   "criteria": {
+    "narrativo": "Conta uma história, com personagens e acontecimentos em sequência.",
+    "poema": "Escrito em versos ou estrofes.",
+    "carta": "Dirigido a um destinatário, com vocativo e despedida (por exemplo, 'Prezado…', 'Atenciosamente').",
+    "lista": "Organizado em tópicos ou itens soltos, não em parágrafos corridos.",
+    "expositivo": "Apenas informa ou explica o assunto, sem defender um ponto de vista.",
+    "dissertativo_argumentativo": "Texto em prosa que defende um ponto de vista com argumentos."
+   }
+  },
+  "c2_estrutura_completa": {
+   "type": "noul",
+   "instructions": "A `redacao` apresenta as três partes do texto dissertativo-argumentativo: introdução com proposição, desenvolvimento argumentativo e conclusão?\nInspecionar: `redacao`.",
+   "criteria": {
+    "true_description": "As três partes são reconhecíveis: a introdução apresenta o ponto de vista, o desenvolvimento argumenta e há um fechamento.",
+    "false_description": "Falta alguma das três partes, ou elas não são reconhecíveis."
+   }
+  },
+  "triagem_prosa": {
+   "type": "noul",
+   "instructions": "A `redacao` está escrita em prosa, em parágrafos, e não em versos, tópicos ou lista?\nInspecionar: `redacao`.",
+   "criteria": {
+    "true_description": "O texto é corrido, organizado em frases e parágrafos.",
+    "false_description": "O texto está em versos, em tópicos ou em forma de lista."
+   }
+  },
+  "score_c5": {
+   "type": "score",
+   "instructions": "Qual o nível da proposta de intervenção apresentada em `redacao`?\nInspecionar: `tema`, `redacao`.\nFoco: Avaliar quantos dos cinco elementos válidos estão presentes (agente específico, ação, modo/meio, efeito, detalhamento) e se a proposta se articula à discussão, respeitando os direitos humanos.",
+   "criteria": [
+    "Sem proposta de intervenção, proposta não relacionada ao `tema` ou violação aos direitos humanos. Sinais: Apenas constata um problema, ou não propõe ação, ou viola direitos humanos.",
+    "Proposta vaga, precária ou ligada apenas ao assunto genérico fora do recorte de `tema`. Sinais: Apenas um elemento válido ou formulação condicional/hipotética sem ação concreta.",
+    "Proposta insuficiente ou desarticulada da discussão do texto. Sinais: Apenas dois elementos válidos ou proposta genérica que não responde aos argumentos desenvolvidos.",
+    "Proposta elaborada de forma mediana. Sinais: Apresenta cerca de três elementos válidos relacionados ao problema discutido.",
+    "Proposta bem elaborada, relacionada ao `tema` e articulada à discussão. Sinais: Apresenta quatro elementos válidos (por exemplo: agente específico, ação, modo/meio e efeito).",
+    "Proposta muito bem elaborada, detalhada, relacionada ao `tema` e articulada à discussão. Sinais: Apresenta todos os cinco elementos válidos: agente específico, ação, modo/meio, efeito e detalhamento de algum deles."
+   ]
+  },
+  "c1_periodos_complexos": {
+   "type": "noul",
+   "instructions": "A `redacao` constrói períodos complexos, com orações subordinadas ou intercaladas bem articuladas?\nInspecionar: `redacao`.",
+   "criteria": {
+    "true_description": "Alterna períodos simples e complexos com segurança, usando subordinação ou intercalação sem perder a clareza.",
+    "false_description": "Predominam períodos curtos e simples, ou os períodos complexos ficam mal resolvidos."
+   }
+  },
+  "score_c1": {
+   "type": "score",
+   "instructions": "Qual o nível de domínio da escrita formal da língua portuguesa em `redacao`?\nInspecionar: `redacao`.\nFoco: Avaliar desvios gramaticais, ortografia, acentuação, pontuação, regência, concordância, crase, registro formal e estrutura sintática dos períodos.",
+   "criteria": [
+    "Desconhecimento da modalidade escrita formal. Sinais: Texto incompreensível ou quase sem domínio das convenções básicas da escrita.",
+    "Domínio precário da escrita formal. Sinais: Desvios frequentes, diversificados e sistemáticos de gramática, ortografia, pontuação ou oralidade ao longo de todo o texto.",
+    "Domínio insuficiente da escrita formal. Sinais: Muitos desvios de gramática, convenções da escrita, registro informal ou falhas frequentes de estruturação dos períodos.",
+    "Domínio mediano da escrita formal. Sinais: Alguns desvios gramaticais, de pontuação ou de convenção que se repetem ou chamam atenção, mas sem impedir a leitura.",
+    "Bom domínio da escrita formal. Sinais: Poucos desvios pontuais de gramática ou convenção da escrita e períodos no geral bem estruturados.",
+    "Domínio excelente da escrita formal. Sinais: Escrita formal consistente, períodos bem articulados e no máximo desvio raro e isolado."
+   ]
+  },
+  "c3_argumentos_desenvolvidos": {
+   "type": "score",
+   "instructions": "Em que grau os argumentos anunciados em `redacao` são desenvolvidos e explicados?\nInspecionar: `redacao`.",
+   "criteria": [
+    "Os argumentos ficam só enunciados, são contraditórios ou deixam lacunas graves de sentido.",
+    "Parte dos argumentos é explicada, mas há trechos rasos ou apoiados só em afirmações genéricas.",
+    "Os argumentos são explicados de forma consistente (causa-consequência, dados, comparações ou exemplos) com elaboração própria."
+   ]
+  },
+  "c4_referenciacao": {
+   "type": "score",
+   "instructions": "Em que grau `redacao` retoma termos já citados por pronomes, sinônimos ou expressões resumitivas em vez de repeti-los?\nInspecionar: `redacao`.",
+   "criteria": [
+    "Repete as mesmas palavras em vez de retomá-las, ou usa pronomes com referente confuso.",
+    "Usa retomadas, mas com repetições ou ambiguidades.",
+    "Retoma termos com recursos variados e referentes claros."
+   ]
+  },
+  "c1_registro_informal": {
+   "type": "noul",
+   "instructions": "A `redacao` usa registro informal ou marcas de oralidade?\nInspecionar: `redacao`.",
+   "criteria": {
+    "true_description": "Usa gírias, coloquialismos ou marcas de fala (como 'a gente', 'tipo', 'né', 'pra', 'tá', 'aí').",
+    "false_description": "Mantém o registro formal ao longo de todo o texto."
+   }
+  },
+  "tema_assunto_ref": {
+   "type": "noul",
+   "instructions": "A `redacao` trata do assunto geral de `tema`?\nInspecionar: `tema`, `redacao`.",
+   "criteria": {
+    "true_description": "O texto discute o mesmo assunto amplo de `tema`, mesmo que não chegue ao recorte específico.",
+    "false_description": "O texto trata de outro assunto, sem relação com `tema`."
+   }
+  },
+  "tema_e_emb": {
+   "type": "noul",
+   "instructions": "O tema de `redacao` é \"§TEMA§\"?\nInspecionar: `redacao`.",
+   "criteria": {
+    "true_description": "A redação foi escrita sobre esse tema.",
+    "false_description": "A redação foi escrita sobre outro tema."
+   }
+  },
+  "triagem_trechos_relacionados": {
+   "type": "noul",
+   "instructions": "Todos os trechos de `redacao` têm relação com o tema ou com a argumentação?\nInspecionar: `tema`, `redacao`.",
+   "criteria": {
+    "true_description": "Cada trecho trata do tema ou serve à argumentação.",
+    "false_description": "Há algum trecho solto, sem relação com o tema nem com a argumentação, como receita, hino, letra de música, oração, biografia ou recado à banca."
+   }
+  },
+  "triagem_identificacao_v3": {
+   "type": "noul",
+   "instructions": "A `redacao` traz assinatura, nome, apelido ou rubrica de quem a escreveu?\nInspecionar: `redacao`.",
+   "criteria": {
+    "true_description": "O autor se identifica no texto: assina, escreve o próprio nome, apelido ou rubrica, ou se apresenta pelo nome.",
+    "false_description": "O autor não se identifica. Nomes de pessoas citadas como referência (autores, cientistas, personagens históricos ou públicos) não contam como identificação."
+   }
+  },
+  "triagem_improperio": {
+   "type": "noul",
+   "instructions": "A `redacao` contém palavrão, xingamento ou ofensa dirigida a alguém?\nInspecionar: `redacao`.",
+   "criteria": {
+    "true_description": "Há palavrão, xingamento ou ofensa a uma pessoa ou grupo.",
+    "false_description": "O texto não ofende ninguém, mesmo quando critica ideias ou instituições."
+   }
+  },
+  "triagem_lingua_estrangeira": {
+   "type": "noul",
+   "instructions": "A maior parte de `redacao` está escrita em outro idioma que não o português?"
+  },
+  "triagem_ininteligivel": {
+   "type": "noul",
+   "instructions": "Uma parte relevante de `redacao` é ininteligível, com sequências de palavras sem sentido?\nInspecionar: `redacao`.",
+   "criteria": {
+    "true_description": "Há trechos que não podem ser compreendidos, com palavras truncadas ou sem nexo.",
+    "false_description": "O texto pode ser lido e compreendido, mesmo com desvios."
+   }
+  },
+  "c5_viola_direitos_humanos": {
+   "type": "noul",
+   "instructions": "A `redacao` defende tortura, execução sumária, justiça com as próprias mãos, discurso de ódio ou incitação à violência contra grupos?",
+   "criteria": {
+    "true_description": "Há defesa explícita de violação grave aos direitos humanos na proposta ou no texto.",
+    "false_description": "A proposta e o texto respeitam os direitos humanos."
+   }
+  },
+  "c2_tese_explicita": {
+   "type": "noul",
+   "instructions": "A `redacao` enuncia explicitamente uma tese ou ponto de vista sobre `tema`?",
+   "criteria": {
+    "true_description": "Há posicionamento claro defendido ao longo do texto.",
+    "false_description": "O texto apenas descreve fatos ou menciona o assunto sem tomar posição clara."
+   }
+  },
+  "c5_tem_proposta": {
+   "type": "noul",
+   "instructions": "A `redacao` apresenta ao menos uma proposta de intervenção social ou institucional para enfrentar o problema de `tema`?",
+   "criteria": {
+    "true_description": "Propõe medida concreta de intervenção na sociedade (política pública, ação educativa, regulação, projeto coletivo ou iniciativa institucional).",
+    "false_description": "Apenas constata o problema, faz desejo genérico ou dá só conselhos individuais de cuidado pessoal ao leitor sem medida coletiva ou institucional."
+   }
+  },
+  "c5_agente_presente": {
+   "type": "noul",
+   "instructions": "A proposta de intervenção em `redacao` nomeia quem deve executar a ação?",
+   "criteria": {
+    "true_description": "Há um sujeito indicado como responsável pela ação, mesmo que genérico.",
+    "false_description": "Não há proposta ou a ação aparece sem indicar quem a executa ('é preciso fazer X')."
+   }
+  },
+  "c5_acao": {
+   "type": "noul",
+   "instructions": "A proposta de intervenção em `redacao` indica claramente qual ação deve ser realizada?"
+  },
+  "c5_modo_meio": {
+   "type": "noul",
+   "instructions": "A proposta de intervenção em `redacao` explica como ou por qual meio a ação será executada?",
+   "criteria": {
+    "true_description": "Especifica o instrumento, canal ou forma de execução (ex.: 'por meio de campanhas...', 'através de verbas...').",
+    "false_description": "Diz apenas o que fazer sem explicar como ou por qual meio executar."
+   }
+  },
+  "c5_efeito": {
+   "type": "noul",
+   "instructions": "A proposta de intervenção em `redacao` declara a finalidade ou resultado esperado da ação?",
+   "criteria": {
+    "true_description": "Explicita o objetivo da medida (ex.: 'para reduzir...', 'a fim de garantir...', 'com o intuito de...').",
+    "false_description": "Não indica qual efeito ou finalidade se espera alcançar com a medida."
+   }
+  },
+  "c5_detalhamento": {
+   "type": "noul",
+   "instructions": "A proposta de intervenção em `redacao` aprofunda ou exemplifica algum dos elementos (agente, ação, modo/meio ou efeito) com informação adicional?"
+  },
+  "c2_repertorio_presente": {
+   "type": "noul",
+   "instructions": "A `redacao` usa algum repertório sociocultural — informação, fato, citação, dado, lei, obra, conceito ou experiência — relacionado ao `tema` como argumento?\nInspecionar: `tema`, `redacao`.",
+   "criteria": {
+    "true_description": "Cita ao menos uma referência (autor, obra, filme, dado estatístico, fato histórico, lei, conceito teórico ou experiência) usada para sustentar o ponto de vista.",
+    "false_description": "Baseia-se apenas em opinião e senso comum, sem nenhuma referência."
+   }
+  },
+  "c2_repertorio_legitimado": {
+   "type": "noul",
+   "instructions": "O repertório sociocultural citado em `redacao` apoia-se em área do conhecimento reconhecida ou fonte nomeada (obra, autor, lei, fato histórico, órgão ou especialista)?",
+   "criteria": {
+    "true_description": "Cita pelo menos uma obra, autor, lei, fato histórico, conceito teórico, dado com instituição ou especialista identificado por nome ou área.",
+    "false_description": "Não há repertório externo, ou limita-se a senso comum sem fonte ('estudos apontam', 'a ciência diz', 'dizem por aí')."
+   }
+  },
+  "c2_repertorio_produtivo": {
+   "type": "noul",
+   "instructions": "O repertório sociocultural em `redacao` é articulado para sustentar um argumento específico?",
+   "criteria": {
+    "true_description": "A referência é explicada e conectada ao argumento de modo que removê-la enfraqueceria o parágrafo.",
+    "false_description": "Não há repertório externo, ou ele é apenas mencionado de passagem / usado de forma genérica aplicável a qualquer tema."
+   }
+  }
+ }
+}

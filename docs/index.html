@@ -369,15 +369,15 @@ footer.site-footer{background:#2A2018;color:#C4B6A0;margin-top:64px;border-top:2
 <li><strong>Limites por conta:</strong> 10 correções e 30 fotos por dia (3 fotos para cada correção). O contador zera à meia-noite UTC (21h em Brasília).</li>
 <li><strong>A primeira mensagem pode levar ~45 s:</strong> o bot desliga depois de 10 minutos sem uso e precisa acordar. Depois responde na hora, e cada correção leva cerca de 1 minuto.</li>
 <li><strong>A letra é o principal limite:</strong> em caligrafia pouco legível, a leitura da foto erra muitas palavras, e você precisa corrigir o texto à mão antes da nota (ver <a href="#o-limite-prático-a-caligrafia">O limite prático: a caligrafia</a>). Nesse caso, digitar ou colar o texto pode dar menos trabalho.</li>
-<li><strong>Você escolhe quem dá a nota:</strong> o <strong>modelo treinado</strong> (machine learning, aprendeu com milhares de redações corrigidas — <a href="#modo-híbrido-experimental">modo híbrido</a>), que é o recomendado por chegar mais perto da nota real (<a href="#híbrido--só-llm">comparação</a>), ou a <strong>IA generativa</strong> sozinha. Nos dois, o comentário é escrito por IA. Dá para mandar a mesma redação duas vezes e comparar: o modelo quase sempre repete a nota, e a IA varia mais.</li>
-<li><strong>Para onde vai a redação:</strong> o Mistral (França) lê a foto, o Jev (TypeSafe AI, EUA) analisa o texto quando a nota é pelo modelo treinado e o DeepSeek (China) escreve o comentário. A foto é descartada logo após a leitura e nada fica guardado depois da correção; esses serviços podem manter cópias conforme as regras de cada um.</li>
+<li><strong>Você escolhe quem dá a nota:</strong> o <strong>modelo treinado</strong> (machine learning, aprendeu com milhares de redações corrigidas — <a href="#modo-híbrido-experimental">modo híbrido</a>), que é o recomendado por chegar mais perto da nota real (<a href="#híbrido--só-llm">comparação</a>), ou a <strong>IA generativa</strong> sozinha. Nos dois, o comentário é escrito por IA. Dá para mandar a mesma redação duas vezes e comparar: o modelo treinado repete exatamente a mesma nota, enquanto a IA varia mais.</li>
+<li><strong>Para onde vai a redação:</strong> o Mistral (França) lê a foto, o Google Gemini Decision 2 (EUA — ou o Jev / TypeSafe AI, EUA, se configurado como alternativa) analisa o texto quando a nota é pelo modelo treinado e o DeepSeek (China) escreve o comentário. A foto é descartada logo após a leitura e nada fica guardado depois da correção; esses serviços podem manter cópias conforme as regras de cada um.</li>
 <li>A nota é uma <strong>estimativa</strong>: no ENEM oficial, a redação é avaliada por dois corretores humanos.</li>
 </ul>
 
 
 <h2 id="como-funciona">Como funciona</h2>
 
-<p>O projeto é um <strong>workflow</strong>, não um agente: o código define a ordem das etapas, e cada modelo (OCR, Jev, modelo de ML e LLM) faz uma tarefa fixa num ponto fixo. Nenhum modelo decide qual é o próximo passo.</p>
+<p>O projeto é um <strong>workflow</strong>, não um agente: o código define a ordem das etapas, e cada modelo (OCR, modelo de decisão, modelo de ML e LLM) faz uma tarefa fixa num ponto fixo. Nenhum modelo decide qual é o próximo passo.</p>
 
 <pre><code class="lang-text">
               WhatsApp / Telegram
@@ -403,9 +403,9 @@ footer.site-footer{background:#2A2018;color:#C4B6A0;margin-top:64px;border-top:2
      IA generativa           modelo treinado
            │                        ▼
            │    ┌───────────────────────────────────────┐
-           │    │ 4. Jev: 59 perguntas sobre a redação  │
-           │    │    → modelo de ML → nota de C1 a C5   │
-           │    │    + portão de nota zero e pistas     │
+           │    │ 4. Decisão (Gemini Decision 2 / Jev): │
+           │    │    33 perguntas → ML (94 features)    │
+           │    │    → nota C1–C5 + portão e pistas     │
            │    └───────────────────┬───────────────────┘
            │                        │
            ▼                        ▼
@@ -493,94 +493,117 @@ Aluno                    Bot
 
 <h2 id="modo-h-brido-experimental-">Modo híbrido (experimental)</h2>
 
-<p>No modo padrão (<code>CORRECTION_MODE=llm</code>), o LLM dá a nota <strong>e</strong> escreve o feedback. No modo híbrido (<code>CORRECTION_MODE=hibrido</code>), a nota vem de um <strong>modelo de ML treinado em 6.475 redações corrigidas</strong>, e o LLM só escreve o feedback, com as notas já fixadas. Foto, OCR, preview e confirmação não mudam. Com <code>CORRECTION_MODE=ambos</code> (a configuração do bot no ar), o aluno escolhe a cada correção, com um botão para cada modo, e o termo de consentimento cobre os dois caminhos.</p>
+<p>No modo padrão (<code>CORRECTION_MODE=llm</code>), o LLM dá a nota <strong>e</strong> escreve o feedback. No modo híbrido (<code>CORRECTION_MODE=hibrido</code>), a nota vem de um <strong>modelo de ML treinado em 6.473 redações corrigidas</strong>, e o LLM só escreve o feedback, com as notas já fixadas. Foto, OCR, preview e confirmação não mudam. Com <code>CORRECTION_MODE=ambos</code> (a configuração do bot no ar), o aluno escolhe a cada correção, com um botão para cada modo, e o termo de consentimento cobre os dois caminhos.</p>
+
+<p>O provedor de decisão é <strong>plugável por interface</strong> (<code>IDecisionClient</code> em <code>src/correction/hybrid/decision_interfaces.py</code>, escolhido por <code>DECISION_PROVIDER</code>): o padrão é o <strong>Google Gemini Decision 2</strong> (<code>gemini_decision_2</code>, 33 perguntas) e o <strong>Jev</strong> (<code>jev</code>, TypeSafe AI) segue suportado como alternativa sem alterar o restante do pipeline.</p>
 
 <pre><code class="lang-text">
 texto confirmado pelo aluno
-   ├─► Jev: 1 chamada com {tema, redação} e 59 perguntas objetivas → probabilidades de 0 a 1
+   ├─► Modelo de decisão (Gemini Decision 2, 33 perguntas — ou Jev): 1 chamada com {tema, redação} → probabilidades de 0 a 1 (0 tokens de saída)
    ├─► Python: medidas do texto (contagens, estrutura, relação com o tema) e 6 notas de um TF-IDF
    ▼
-ExtraTrees (C1..C5 e total) → calibração → ajuste para C1+…+C5 = total
-   ├─► portão de nota zero (regras da Cartilha do INEP)
-   ├─► checklist: até 2 pistas por competência, só onde a nota prevista é menor que 160
+ExtraTrees (C1..C5 e total, 94 features) → calibração → ajuste para C1+…+C5 = total
+   ├─► portão de nota zero (regras da Cartilha do INEP, limiares calibrados por provedor)
+   ├─► checklist (17 itens): até 2 pistas por competência, só onde a nota prevista é menor que 160
    ▼
 LLM (DeepSeek, raciocínio high): recebe a redação, as notas FIXAS e as pistas → escreve o feedback
 </code></pre>
 
 <h3 id="o-modelo-de-ml">O modelo de ML</h3>
 
-<p>O notebook <a href="https://github.com/ygorsmc/enem-por-foto/blob/main/notebooks/modelo_hibrido.ipynb"><code>notebooks/modelo_hibrido.ipynb</code></a> refaz este modelo do zero, para quem quiser conferir cada passo: os dados com as respostas do Jev, a divisão em treino e teste, as features, a escolha do algoritmo, a calibração, a avaliação e a checagem de que o resultado é o mesmo modelo do bot. As 59 perguntas feitas ao Jev, com a coluna de cada uma, estão em <a href="https://github.com/ygorsmc/enem-por-foto/blob/main/notebooks/perguntas_jev.md"><code>notebooks/perguntas_jev.md</code></a>. As respostas do Jev não estão no repositório: para rodar o notebook, colete as suas com a sua chave da API (<code>notebooks/coletar_jev.py</code>, cerca de US$ 2,50 no corpus inteiro).</p>
+<p>O notebook <a href="https://github.com/ygorsmc/enem-por-foto/blob/main/notebooks/modelo_hibrido.ipynb"><code>notebooks/modelo_hibrido.ipynb</code></a> refaz este modelo do zero, para quem quiser conferir cada passo: os dados com as respostas do modelo de decisão, a divisão em treino e teste, as 94 features, a escolha do algoritmo, a calibração, a avaliação no teste, a validação externa e a checagem de paridade <strong>100%</strong> com o bot. As <strong>33 perguntas</strong> feitas ao modelo de decisão, com a coluna de cada uma, estão em <a href="https://github.com/ygorsmc/enem-por-foto/blob/main/notebooks/perguntas_decisao.md"><code>notebooks/perguntas_decisao.md</code></a>. As respostas em massa não ficam no repositório: para rodar o notebook, colete as suas com a sua chave da API usando <a href="https://github.com/ygorsmc/enem-por-foto/blob/main/notebooks/coletar_decisoes.py"><code>notebooks/coletar_decisoes.py</code></a> (~US$ 3,55 no corpus inteiro com Gemini Decision 2, ou <code>--provedor jev</code> para o Jev).</p>
 
 <ul>
-<li><strong>O Jev como sensor, não como corretor.</strong> O Jev (<code>jev-1.14.0</code>, da TypeSafe AI) responde perguntas atômicas sobre a redação, como "a proposta tem um agente definido?" ou "o repertório é legitimado?", cada uma com uma probabilidade. Usado direto para dar a nota, ele puxa tudo para o meio da escala (QWK total 0,45). Como entrada de um modelo calibrado, funciona bem.</li>
-<li><strong>Dados.</strong> Corpus <a href="https://github.com/lplnufpi/essay-br">Essay-BR</a> (MIT; redações do Brasil Escola com nota por competência) na divisão oficial: treino 4.529 · validação 970 · teste 976. Os modelos foram escolhidos na validação e medidos <strong>uma única vez</strong> no teste. O modelo de produção é retreinado com as 6.475.</li>
-<li><strong>Entradas (120 colunas):</strong></li>
+<li><strong>O modelo de decisão como sensor, não como corretor.</strong> O <strong>Gemini Decision 2</strong> (<code>gemini-decision-2</code>, Google Decisions API — padrão) ou o <strong>Jev</strong> (<code>jev-1.14.0</code>, TypeSafe AI — alternativa) responde perguntas atômicas sobre a redação, como "a proposta tem um agente definido?" ou "o repertório é legitimado?", numa única passagem com 0 tokens de saída. Usado direto para dar a nota, o GD2 fica em QWK total 0,50 (e o Jev em 0,45). Como entrada de um modelo calibrado, alcança <strong>0,723</strong> no teste oficial e <strong>0,665</strong> contra corretores especialistas.</li>
+<li><strong>Dados.</strong> Corpus <a href="https://github.com/lplnufpi/essay-br">Essay-BR</a> (MIT; redações do Brasil Escola com nota por competência) na divisão oficial: treino 4.529 · validação 969 · teste 975 (<strong>6.473</strong> redações após 2 bloqueios de filtro de conteúdo do GD2 em 6.475 = 0,03%; no bot, esses casos raros caem automaticamente para o modo só-LLM). Os modelos foram escolhidos na validação e medidos <strong>uma única vez</strong> no teste. O modelo de produção é retreinado com todas as 6.473.</li>
+<li><strong>Entradas (94 colunas):</strong></li>
 </ul>
 
 <div class="table-wrap"><table>
 <tr><th>Grupo</th><th>Colunas</th><th>O que mede</th></tr>
-<tr><td>Respostas do Jev</td><td>60</td><td>55 perguntas (a de tipo textual vira 6 colunas, uma por opção)</td></tr>
-<tr><td>Combinações das respostas do Jev</td><td>10</td><td>médias e mínimos das notas, incerteza média, "portões" (recorte × fuga × tipo textual)</td></tr>
-<tr><td>Medidas determinísticas do texto</td><td>28</td><td>palavras, parágrafos, períodos, tamanhos, pontuação</td></tr>
-<tr><td>Estrutura e relação com o tema</td><td>16</td><td>tema na introdução e na conclusão, conectivos no início dos parágrafos, períodos longos, 1ª pessoa, riqueza lexical</td></tr>
-<tr><td>Notas previstas por TF-IDF</td><td>6</td><td>um Ridge sobre palavras prevê C1..C5 e o total (por validação cruzada, sem vazamento)</td></tr>
+<tr><td>Respostas de decisão (<code>dec_*</code>)</td><td>38</td><td>as 33 perguntas (a de tipo textual vira 6 colunas <code>dec_tipo_*</code>, uma por opção)</td></tr>
+<tr><td>Combinações das decisões (<code>eng_dec_*</code>)</td><td>6</td><td>média, mínimo e desvio das 5 notas diretas, incerteza média, cadeia de proposta (C5) e cadeia de repertório (C2)</td></tr>
+<tr><td>Medidas determinísticas do texto (<code>det_*</code>)</td><td>28</td><td>palavras, parágrafos, períodos, tamanhos, pontuação</td></tr>
+<tr><td>Estrutura e relação com o tema (<code>eng_*</code>)</td><td>16</td><td>tema na introdução e na conclusão, conectivos no início dos parágrafos, períodos longos, 1ª pessoa, riqueza lexical</td></tr>
+<tr><td>Notas previstas por TF-IDF (<code>tfidf_*</code>)</td><td>6</td><td>um Ridge sobre palavras prevê C1..C5 e o total (por validação cruzada por tema, sem vazamento)</td></tr>
 </table></div>
 
 <ul>
 <li><strong>Modelo.</strong> <code>ExtraTreesRegressor</code> (300 árvores, profundidade 10, no mínimo 7 redações por folha), um para cada competência e um para o total.</li>
 <li><strong>Calibração.</strong> Modelos de regressão comprimem as notas para o meio. Um ajuste linear, feito sobre previsões fora da amostra, devolve às notas previstas a média e o desvio-padrão das notas reais.</li>
 <li><strong>Soma exata.</strong> O total é previsto direto, e as 5 competências são projetadas nos níveis inteiros mais próximos (0, 40, …, 200) cuja soma é exatamente o total. Isso corta o erro médio em ~10 pontos.</li>
-<li><strong>Nota zero e pistas.</strong> Um portão aplica as regras da Cartilha do INEP (fuga ao tema, texto não dissertativo, carta, identificação, impropério, texto insuficiente etc.) sobre as respostas do Jev; nas 6.475 redações normais, dispara em 0,6%. Um checklist de 38 itens gera pistas para o LLM e é calibrado para não criticar quem escreve bem: não dá pistas em competência com nota prevista de 160 ou mais.</li>
-<li><strong>59 perguntas enviadas, 55 no modelo.</strong> O registro do Jev tem 71 perguntas e guarda versões antigas e novas de alguns conceitos. O modelo usa uma pergunta por conceito, então nenhum conceito pesa em dobro. O bot ainda faz 4 versões antigas, que servem ao aviso de tangenciamento, ao checklist e às colunas combinadas (como a incerteza média); as outras 12 não eram usadas por nada e deixaram de ser feitas. A nota no teste não mudou, e cada chamada ao Jev ficou cerca de 12% mais barata.</li>
+<li><strong>Nota zero e pistas.</strong> Um portão aplica as regras da Cartilha do INEP (fuga ao tema, texto não dissertativo, carta, identificação, impropério, texto insuficiente etc.) com limiares calibrados por provedor (<code>meta.json</code>: <code>fuga=0,3</code>, <code>diss=0,1</code> para GD2): pega <strong>20/92 (21,7%)</strong> das redações zeradas (vs 18/92 no Jev) com apenas <strong>4/975 (0,41%)</strong> de falsos positivos no teste. Um checklist de <strong>17 itens</strong> (calibrado no p95 das redações com nota ≥ 160) gera pistas para o LLM — preservando todos os 5 elementos da proposta (C5) e os 3 critérios de repertório (C2) — e nunca critica competências com nota prevista ≥ 160.</li>
+<li><strong>Por que 33 perguntas (em vez de 59).</strong> Testamos o Gemini Decision 2 com todas as 59 perguntas do experimento anterior (US$ 0,84 / 1.000 redações) e também combinações mistas Jev + GD2 (que não barateiam abaixo do Jev porque o texto da redação representa só ~7% dos tokens e as perguntas ~93%). Podar o conjunto do GD2 para <strong>33 perguntas</strong> (as 15 mais preditivas + 10 do portão e avisos + 5 elementos da C5 + 3 de repertório da C2) cortou <strong>35% do custo</strong> (para <strong>US$ 0,55 / 1.000 redações</strong>), manteve 100% do portão e das pistas de C2/C5 para o DeepSeek, e melhorou os resultados em especialistas humanos e nas redações nota mil.</li>
 </ul>
 
-<p><strong>Resultado no teste oficial</strong> (976 redações que o modelo nunca viu):</p>
+<p><strong>Resultado no teste oficial</strong> (975 redações que o modelo nunca viu):</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>C1</th><th>C2</th><th>C3</th><th>C4</th><th>C5</th><th>QWK total</th><th>RMSE</th><th>MAE</th></tr>
-<tr><td><strong>Este modelo</strong></td><td>0,52</td><td>0,59</td><td>0,56</td><td>0,67</td><td>0,60</td><td><strong>0,727</strong></td><td><strong>125</strong></td><td><strong>97</strong></td></tr>
+<tr><td><strong>Este modelo — Gemini Decision 2 (33 perg., 94 cols)</strong></td><td><strong>0,55</strong></td><td><strong>0,60</strong></td><td><strong>0,56</strong></td><td><strong>0,65</strong></td><td><strong>0,60</strong></td><td><strong>0,723</strong></td><td><strong>126</strong></td><td><strong>97</strong></td></tr>
+<tr><td>Alternativa plugável — Jev <code>jev-1.14.0</code> (59 perg., 120 cols)</td><td>0,52</td><td>0,59</td><td>0,56</td><td>0,67</td><td>0,60</td><td>0,727</td><td>125</td><td>97</td></tr>
 <tr><td>Amorim & Veloso (2017), mesmo corpus</td><td>0,39</td><td>0,46</td><td>0,40</td><td>0,38</td><td>0,34</td><td>0,49</td><td>161</td><td>—</td></tr>
 <tr><td>Fonseca et al. (2018), mesmo corpus</td><td>0,44</td><td>0,48</td><td>0,42</td><td>0,47</td><td>0,38</td><td>0,53</td><td>157</td><td>—</td></tr>
 </table></div>
 
-<p>Os baselines são do artigo do corpus (Marinho, Anchiêta & Moura, <em>JIDM</em> 2022, Tabelas XI e XII). Como referência, dois corretores humanos concordam entre si com QWK total de 0,69 (Barbosa & Mauá, PROPOR 2026, em outro conjunto de dados). Em temas que o modelo nunca viu, a queda é pequena: QWK total de 0,692 para 0,686, em validação cruzada por tema (ver o notebook).</p>
+<p>Os baselines são do artigo do corpus (Marinho, Anchiêta & Moura, <em>JIDM</em> 2022, Tabelas XI e XII). Como referência, dois corretores humanos concordam entre si com QWK total de 0,69 (Barbosa & Mauá, PROPOR 2026, em outro conjunto de dados). Em temas que o modelo nunca viu, a queda é pequena: QWK total de 0,698 (validação) para <strong>0,684</strong> em validação cruzada de 5 dobras por tema (ver seção 8 do notebook).</p>
 
 <p><strong>Validação externa</strong> (corpus <a href="https://huggingface.co/datasets/kamel-usp/aes_enem_dataset">AES-ENEM</a>, Silveira, Barbosa & Mauá, PROPOR 2024; detalhes nas seções 11 e 12 do notebook):</p>
 
 <ul>
-<li><strong>Contra corretores especialistas.</strong> 322 redações do Essay-BR foram recorrigidas por dois especialistas. A nota do site, que é o rótulo do treino, concorda pouco com eles; o modelo, com previsões fora da amostra, concorda com os especialistas quase tanto quanto um especialista com o outro:</li>
+<li><strong>Contra corretores especialistas.</strong> 322 redações do Essay-BR foram recorrigidas por dois especialistas. A nota do site, que é o rótulo do treino, concorda pouco com eles; o modelo com <strong>Gemini Decision 2</strong> (previsões fora da amostra em temas inéditos) <strong>supera a própria concordância entre os dois especialistas</strong> tanto em QWK quanto em MAE, com a régua praticamente alinhada (média prevista 629 × 626 dos especialistas):</li>
 </ul>
 
 <div class="table-wrap"><table>
-<tr><th>Quem concorda com quem</th><th>QWK total</th></tr>
-<tr><td>Especialista A × especialista B</td><td>0,63</td></tr>
-<tr><td>Nota do site (rótulo do treino) × média dos especialistas</td><td>0,44</td></tr>
-<tr><td><strong>Este modelo × média dos especialistas</strong></td><td><strong>0,63</strong></td></tr>
+<tr><th>Quem concorda com quem (n = 322)</th><th>QWK total</th><th>MAE</th></tr>
+<tr><td>Nota do site (rótulo do treino) × média dos especialistas</td><td>0,442</td><td>151</td></tr>
+<tr><td>Especialista A × especialista B</td><td>0,629</td><td>94</td></tr>
+<tr><td>Alternativa Jev (59 perg.) × média dos especialistas</td><td>0,625</td><td>104</td></tr>
+<tr><td><strong>Este modelo — Gemini Decision 2 (33 perg.) × média dos especialistas</strong></td><td><strong>0,665</strong></td><td><strong>88</strong></td></tr>
 </table></div>
 
 <ul>
-<li><strong>Redações nota mil do ENEM oficial.</strong> Em 152 redações que tiraram 1000 no ENEM (publicadas por G1, O Globo e um site de professor), nenhuma delas no Essay-BR, o modelo dá em média 908: 97% ficam com 800 ou mais, 57% com 900 ou mais e nenhuma abaixo de 700.</li>
+<li><strong>Redações nota mil do ENEM oficial.</strong> Em 152 redações que tiraram 1000 no ENEM (publicadas por G1, O Globo e um site de professor), nenhuma delas no Essay-BR, o modelo com Gemini Decision 2 dá em média <strong>913</strong> (mediana <strong>920</strong>): <strong>99%</strong> ficam com 800 ou mais, <strong>55%</strong> com 900 ou mais e <strong>0%</strong> abaixo de 700 (vs média 908 e 97% ≥ 800 no Jev de 59 perguntas).</li>
 </ul>
+
+<p><strong>Comparativo dos provedores de decisão (Gemini Decision 2 × Jev):</strong></p>
+
+<div class="table-wrap"><table>
+<tr><th>Critério</th><th>Gemini Decision 2 (33 perg. — padrão)</th><th>Jev <code>jev-1.14.0</code> (59 perg. — alternativa)</th></tr>
+<tr><td>Perguntas / colunas do modelo</td><td><strong>33</strong> / <strong>94</strong></td><td>59 / 120</td></tr>
+<tr><td>Custo por 1.000 redações ¹</td><td>US$ 0,55 (GD2 59p: US$ 0,84)</td><td><strong>US$ 0,39</strong> (Jev 25p: US$ 0,22)</td></tr>
+<tr><td>Teste Essay-BR (QWK total / MAE)</td><td>0,723 / 97 (IC 95%: 0,690–0,752)</td><td>0,727 / 97 (empate técnico)</td></tr>
+<tr><td>Especialistas AES-ENEM (temas inéditos, QWK / MAE)</td><td><strong>0,665 / 88</strong></td><td>0,625 / 104</td></tr>
+<tr><td>152 nota mil oficiais (média / ≥ 800)</td><td><strong>913 / 99%</strong></td><td>908 / 97%</td></tr>
+<tr><td>Portão de nota zero (<code>zero92</code> / FP no teste)</td><td><strong>20/92 (21,7%) · 0,41% FP</strong></td><td>18/92 (19,6%) · 0,6% FP</td></tr>
+<tr><td>Determinismo no reteste (texto digitado)</td><td><strong>100%</strong> (50 redações, Δ = 0,0)</td><td>79% (100 redações) · 93% (30 redações)</td></tr>
+<tr><td>Latência mediana por chamada</td><td>~0,6 s</td><td><strong>~0,2 s</strong></td></tr>
+<tr><td>Bloqueio de filtro de conteúdo</td><td>0,03% (2/6.475; fallback automático p/ LLM)</td><td><strong>0%</strong></td></tr>
+<tr><td>Como escolher</td><td><code>DECISION_PROVIDER=gemini_decision_2</code></td><td><code>DECISION_PROVIDER=jev</code></td></tr>
+</table></div>
+
+<p>¹ Tabela pública: <code>gemini-decision-2</code> a US$ 0,10 / 1M tokens de entrada (0 tokens de saída) na Google AI Studio Paid Tier; <code>jev-1.14.0</code> no plano da TypeSafe AI. Ambos representam menos de 10% do custo total de uma correção (dominado pelo DeepSeek e pelo OCR).</p>
 
 <p><strong>Limitações:</strong></p>
 <ul>
-<li><strong>Viés nas pontas:</strong> contra a nota do site, redações de até 440 pontos são superestimadas em +82 em média, e as de 720 ou mais, subestimadas em −37. É regressão à média (correlação 0,70 com a nota real); calibrar as pontas ou balancear o treino por faixa de nota só troca um erro por outro. Contra os especialistas, o viés das boas quase some (de −115 para −4): era ruído do rótulo. O das fracas fica (cerca de +97) e é o ponto fraco real do modelo.</li>
+<li><strong>Viés nas pontas:</strong> contra a nota do site no teste oficial, redações de até 440 pontos são superestimadas em +82 em média, e as de 720 ou mais, subestimadas em −39. É regressão à média (correlação 0,72 com a nota real); calibrar as pontas ou balancear o treino por faixa de nota só troca um erro por outro. Contra os especialistas, o viés das boas quase some (de −128 para −15): era ruído do rótulo. O das fracas fica (cerca de +115 em 33 redações) e é o ponto fraco real do modelo.</li>
+<li><strong>Filtro de conteúdo:</strong> em 0,03% das redações do corpus (2 de 6.475), o Gemini Decision 2 recusou a chamada por <code>prohibited_content</code>; no bot, <code>DecisionBlockedError</code> cai automaticamente para a correção só-LLM sem falhar para o aluno.</li>
 <li><strong>O LLM justifica bem qualquer nota que recebe</strong>, inclusive os erros do modelo: o feedback nunca é melhor que a nota que o alimenta.</li>
 <li><strong>O Essay-BR é texto digitado.</strong> O efeito dos erros de OCR sobre a nota do modelo ainda não foi medido.</li>
 </ul>
 
 <h3 id="h-brido-s-llm">Híbrido × só LLM</h3>
 
-<p><strong>Veredito: para dar a nota, o modelo treinado (machine learning) é mais indicado que a IA generativa.</strong> Em 100 redações, ele chegou mais perto da nota real, repetiu a nota quando a mesma redação foi corrigida de novo e saiu mais barato. A IA generativa fica com o que faz bem: escrever o comentário, citando trechos do texto, a partir da nota que o modelo deu. O modo só LLM continua no bot para comparação.</p>
+<p><strong>Veredito: para dar a nota, o modelo treinado (machine learning) é mais indicado que a IA generativa.</strong> Em 100 redações pareadas, ele chegou mais perto da nota real, repetiu a nota quando a mesma redação foi corrigida de novo e saiu mais barato. A IA generativa fica com o que faz bem: escrever o comentário, citando trechos do texto, a partir da nota que o modelo deu. O modo só LLM continua no bot para comparação.</p>
 
 <p>Por que o modelo ganha:</p>
 <ul>
 <li><strong>Aprendeu a escala com quem corrige.</strong> O modelo foi treinado em milhares de redações com nota por competência e reproduz como essas notas se distribuem. O LLM só tem a matriz do INEP no prompt e espreme as notas no meio: põe 66% delas entre 480 e 680 (na nota real, 47%) e tira em média 140 pontos das redações de 720 ou mais. A cada 100 pontos a mais na nota real, a nota do LLM sobe 49; a do modelo, 74.</li>
-<li><strong>É determinístico.</strong> As mesmas respostas do Jev dão sempre a mesma nota, e só sobra a pequena variação do Jev. O LLM refaz o raciocínio a cada chamada, e a nota muda junto.</li>
+<li><strong>É determinístico.</strong> Com o Gemini Decision 2, tanto as respostas de decisão (100% idênticas no reteste de 50 redações) quanto o ExtraTrees são determinísticos: o mesmo texto produz sempre exatamente a mesma nota. O LLM refaz o raciocínio a cada chamada, e a nota muda junto.</li>
 <li><strong>O LLM pensa menos.</strong> Com a nota pronta, ele só escreve o comentário e gera 22% menos tokens de saída, que são quase todo o custo.</li>
 </ul>
 
-<p>Medido nas <strong>mesmas 100 redações</strong>, sorteadas do teste oficial, com o código e o prompt do bot, DeepSeek <code>deepseek-flash</code> (V4.1-Flash) com raciocínio <code>high</code> nos dois modos, em 23/11/2026. No híbrido, o Jev respondeu ao vivo as 59 perguntas de produção, e a nota é a do modelo treinado sem o teste oficial.</p>
+<p>Medido nas <strong>mesmas 100 redações</strong>, sorteadas do teste oficial, com o código e o prompt do bot, DeepSeek <code>deepseek-flash</code> (V4.1-Flash) com raciocínio <code>high</code> nos dois modos, em 23/11/2026 (rodada pareada conduzida com o provedor Jev 59 perguntas; na coluna da direita, os valores de determinismo e custo com o Gemini Decision 2 de 33 perguntas aparecem entre parênteses, medidos à parte):</p>
 
 <div class="table-wrap"><table>
 <tr><th></th><th>Só LLM (IA generativa)</th><th>Híbrido (modelo treinado + LLM)</th></tr>
@@ -592,46 +615,48 @@ LLM (DeepSeek, raciocínio high): recebe a redação, as notas FIXAS e as pistas
 <tr><td>Viés nas redações de 480 a 680 (47)</td><td>−60</td><td><strong>+11</strong></td></tr>
 <tr><td>Viés nas redações de até 440 (15)</td><td><strong>+59</strong></td><td>+101</td></tr>
 <tr><td>Notas entre 480 e 680 (na nota real: 47%)</td><td>66%</td><td><strong>51%</strong></td></tr>
-<tr><td>Mesma redação corrigida de novo ¹</td><td>nota idêntica em 22%; diferença média de 55 pontos; 1 em cada 3 mudou 80 ou mais</td><td>nota idêntica em <strong>79%</strong>; diferença média de <strong>11</strong> pontos; 1 em 100 mudou 80 ou mais</td></tr>
+<tr><td>Mesma redação corrigida de novo ¹</td><td>nota idêntica em 22%; diferença média de 55 pontos; 1 em cada 3 mudou 80 ou mais</td><td><strong>100%</strong> idêntica no GD2 (Δ = 0,0 em 50 redações); no Jev: 79% idêntica, Δ médio 11 pts</td></tr>
 <tr><td>Tokens de saída do LLM</td><td>10,9 mil</td><td><strong>8,4 mil</strong></td></tr>
 <tr><td>Tempo médio do LLM</td><td>54 s</td><td><strong>42 s</strong></td></tr>
-<tr><td>Custo por correção, fora do pico ²</td><td>US$ 0,0066</td><td><strong>US$ 0,0056</strong> (com o Jev)</td></tr>
-<tr><td>Custo por correção, no pico ²</td><td>US$ 0,0132</td><td><strong>US$ 0,0107</strong> (com o Jev)</td></tr>
-<tr><td>O que precisa</td><td>1 API (LLM)</td><td>2 APIs (Jev e LLM) e o modelo treinado (28 MB)</td></tr>
-<tr><td>Para onde vai o texto da redação</td><td>provedor do LLM</td><td>provedor do LLM <strong>e</strong> API do Jev</td></tr>
+<tr><td>Custo por correção, fora do pico ²</td><td>US$ 0,0066</td><td><strong>US$ 0,0058</strong> com GD2 33p (<strong>US$ 0,0056</strong> com Jev 59p)</td></tr>
+<tr><td>Custo por correção, no pico ²</td><td>US$ 0,0132</td><td><strong>US$ 0,0109</strong> com GD2 33p (<strong>US$ 0,0107</strong> com Jev 59p)</td></tr>
+<tr><td>O que precisa</td><td>1 API (LLM)</td><td>2 APIs (Decisão e LLM) e o modelo treinado (27 MB)</td></tr>
+<tr><td>Para onde vai o texto da redação</td><td>provedor do LLM</td><td>provedor do LLM <strong>e</strong> provedor de decisão (Google ou TypeSafe)</td></tr>
 </table></div>
 
-<p>¹ Texto digitado, sem OCR. Só LLM: as 50 redações que também estavam no teste de 17/11/2026, corrigidas de novo em 23/11 com o mesmo prompt, modelo e raciocínio. Híbrido: as 100 redações, com o Jev ao vivo comparado às respostas do mesmo Jev coletadas em 15/11.</p>
-<p>² Tabela oficial do <code>deepseek-flash</code> e tokens medidos, com ~93% da entrada vindo do cache; sem o OCR, igual nos dois modos (US$ 0,004 por foto acima da cota gratuita). O pico é o horário comercial da China, que no Brasil cai no fim da noite e de madrugada; fora dele, o DeepSeek cobra metade.</p>
+<p>¹ Texto digitado, sem OCR. Só LLM: as 50 redações que também estavam no teste de 17/11/2026, corrigidas de novo em 23/11 com o mesmo prompt, modelo e raciocínio. Híbrido: no GD2, reteste de 50 redações (2.950 respostas idênticas, diferença 0,0); no Jev, as 100 redações ao vivo comparadas às respostas de 15/11.</p>
+<p>² Tabela oficial do <code>deepseek-flash</code> e tokens medidos, com ~93% da entrada vindo do cache, somados ao custo do provedor de decisão (US$ 0,00055 no GD2 33p ou US$ 0,00040 no Jev 59p); sem o OCR, igual nos dois modos (US$ 0,004 por foto acima da cota gratuita). O pico é o horário comercial da China, que no Brasil cai no fim da noite e de madrugada; fora dele, o DeepSeek cobra metade.</p>
 
 <p>Como ler a tabela:</p>
 <ul>
 <li><strong>A diferença é real nas duas medidas:</strong> +0,24 no QWK total (intervalo de confiança de 95% entre +0,15 e +0,34) e 39 pontos a menos de erro médio (entre 19 e 59). Redação a redação, o híbrido errou menos em 53, mais em 32 e empatou em 15. Num teste anterior, com 50 redações, a diferença no erro ainda não era conclusiva; com 100, é.</li>
-<li><strong>O 0,76 tem sorte da amostra:</strong> no teste oficial inteiro (976 redações), o modelo fica em 0,727, e essa é a referência. A nota do site também é ruidosa; contra corretores especialistas, o modelo concorda tanto quanto um especialista com o outro (ver "Validação externa", acima).</li>
+<li><strong>O 0,76 tem sorte da amostra:</strong> no teste oficial inteiro, o modelo fica em <strong>0,723</strong> (GD2 33p) / <strong>0,727</strong> (Jev 59p), e essa é a referência. A nota do site também é ruidosa; contra corretores especialistas, o modelo com GD2 concorda mais com eles (0,665) do que um especialista com o outro (0,629) — ver "Validação externa", acima.</li>
 <li><strong>Onde o híbrido ganha:</strong> nas redações médias e boas, 85 das 100. O LLM puxa as boas para baixo (−140 nas de 720 ou mais), e o modelo quase não (−17).</li>
 <li><strong>Onde o LLM foi melhor:</strong> nas redações fracas, os dois superestimam, e nesta amostra o modelo superestimou mais (+101 contra +59, em só 15 redações). No teste de 50 redações tinha sido o contrário (+89 contra +102). É o ponto fraco conhecido do modelo (ver "Limitações", acima).</li>
-<li><strong>Estabilidade:</strong> a única mudança grande no híbrido (280 pontos) veio da regra de nota zero. Ela zerou uma redação de nota real 400 com as respostas antigas do Jev e não a zerou ao vivo, quando a redação recebeu 280. A regra é a parte menos estável do híbrido. No só LLM, 1 em cada 3 redações mudou 80 pontos ou mais só por ser corrigida de novo.</li>
-<li><strong>Custo:</strong> com o mesmo raciocínio, o híbrido sai ~15% mais barato e 12 s mais rápido, já contando o Jev (US$ 0,0004 e 0,2 s por chamada). Com raciocínio <code>max</code> (o padrão do código até 17/11/2026; hoje é <code>high</code>), o modo só LLM gera ~19 mil tokens de saída (≈ US$ 0,012 por correção fora do pico) sem ganho de acurácia medido.</li>
-<li><strong>O que o híbrido exige a mais:</strong> um segundo serviço (o Jev), que também recebe o texto da redação, e um modelo treinado que precisa ser refeito se as perguntas mudarem.</li>
+<li><strong>Estabilidade:</strong> no Jev, a única mudança grande (280 pontos) veio da regra de nota zero; no Gemini Decision 2, as probabilidades são 100% determinísticas no reteste (Δ = 0,0), eliminando até essa oscilação residual. No só LLM, 1 em cada 3 redações mudou 80 pontos ou mais só por ser corrigida de novo.</li>
+<li><strong>Custo:</strong> com o mesmo raciocínio, o híbrido sai ~13%–18% mais barato e 12 s mais rápido, já contando o provedor de decisão (US$ 0,00055 e ~0,6 s no GD2 33p, ou US$ 0,00040 e ~0,2 s no Jev 59p). Com raciocínio <code>max</code> (o padrão do código até 17/11/2026; hoje é <code>high</code>), o modo só LLM gera ~19 mil tokens de saída (≈ US$ 0,012 por correção fora do pico) sem ganho de acurácia medido.</li>
+<li><strong>O que o híbrido exige a mais:</strong> um segundo serviço (Google Gemini Decision 2 ou Jev), que também recebe o texto da redação, e um modelo treinado que precisa ser refeito se o provedor ou as perguntas mudarem.</li>
 <li><strong>Feedback:</strong> o LLM respeitou as notas fixas nas 100 redações e nunca mencionou as pistas ao aluno.</li>
 </ul>
 
 <h3 id="como-ativar">Como ativar</h3>
 
 <pre><code class="lang-bash">
-CORRECTION_MODE=ambos           # o aluno escolhe; ou hibrido (só o modelo treinado)
-JEV_API_KEY=...                 # chave da API do Jev (TypeSafe AI)
+CORRECTION_MODE=ambos                  # o aluno escolhe; ou hibrido (só o modelo treinado)
+DECISION_PROVIDER=gemini_decision_2    # padrão (33 perguntas); ou jev (alternativa plugável)
+GOOGLE_API_KEY=...                     # chave Google AI Studio (Paid Tier) para o Gemini Decision 2
+# JEV_API_KEY=...                      # use esta chave se trocar para DECISION_PROVIDER=jev
 CORRECTION_PROVIDER=deepseek
 CORRECTION_MODEL=deepseek-flash
 CORRECTION_EFFORT=high
 </code></pre>
 
-<p>Os <strong>artefatos do modelo</strong> (<code>src/correction/hybrid/artifacts/</code>: o modelo treinado, as perguntas no formato da API do Jev e os cortes do checklist) <strong>não estão neste repositório nem na imagem Docker</strong>; são gerados pelo script de treino do laboratório, que também fica fora. O modelo pode ser refeito com o <a href="https://github.com/ygorsmc/enem-por-foto/blob/main/notebooks/modelo_hibrido.ipynb">notebook</a>, e as perguntas estão publicadas em <code>notebooks/perguntas_jev.json</code>. Sem os artefatos, use o modo padrão (<code>llm</code>). Localmente, o <code>docker-compose</code> monta a pasta no contêiner, só para leitura. No deploy, o <code>deploy.sh</code> envia os arquivos para um contêiner privado do Blob Storage, e o app os baixa por um link SAS só de leitura (ver <a href="deploy/README.md">deploy/README.md</a>). As versões de <code>numpy</code>, <code>scipy</code>, <code>scikit-learn</code> e <code>joblib</code> em <code>requirements.txt</code> são fixas porque precisam ser as mesmas do treino.</p>
+<p>Os <strong>artefatos do modelo</strong> (<code>src/correction/hybrid/artifacts/</code>: <code>model.joblib</code>, <code>questions.json</code>, <code>checklist.json</code> e <code>meta.json</code> com provedor e limiares calibrados do portão) <strong>não estão neste repositório nem na imagem Docker</strong>; são gerados pelo script de treino do laboratório, que também fica fora. O modelo pode ser refeito com o <a href="https://github.com/ygorsmc/enem-por-foto/blob/main/notebooks/modelo_hibrido.ipynb">notebook</a>, e as 33 perguntas estão publicadas em <a href="https://github.com/ygorsmc/enem-por-foto/blob/main/notebooks/perguntas_decisao.json"><code>notebooks/perguntas_decisao.json</code></a>. Sem os artefatos, use o modo padrão (<code>llm</code>). Localmente, o <code>docker-compose</code> monta a pasta no contêiner, só para leitura. No deploy, o <code>deploy.sh</code> envia os arquivos para um contêiner privado do Blob Storage, e o app os baixa por um link SAS só de leitura (ver <a href="deploy/README.md">deploy/README.md</a>). As versões de <code>numpy</code>, <code>scipy</code>, <code>scikit-learn</code> e <code>joblib</code> em <code>requirements.txt</code> são fixas porque precisam ser as mesmas do treino.</p>
 
 <h2 id="custo-e-observabilidade">Custo e observabilidade</h2>
 
 <ul>
-<li><strong>Custo em US$ de cada chamada paga</strong> no log estruturado: <code>cost_usd</code> em <code>essay_corrected_openai_compatible_usage</code> (LLM) e em <code>jev_answered</code> (Jev), com os tokens por tipo (em cache, fora do cache, saída, raciocínio). A tabela de preços fica em <code>src/correction/pricing.py</code>. O DeepSeek cobra o dobro no horário de pico (dias úteis, 01h–04h e 06h–10h UTC, ou seja, 22h–1h e 3h–7h em Brasília), e o log registra a faixa de cada chamada (<code>price_window</code>). Modelos sem tabela registram só os tokens.</li>
+<li><strong>Custo em US$ de cada chamada paga</strong> no log estruturado: <code>cost_usd</code> em <code>essay_corrected_openai_compatible_usage</code> (LLM) e em <code>decision_answered</code> (Gemini Decision 2 ou Jev), com os tokens por tipo (em cache, fora do cache, saída, raciocínio). A tabela de preços fica em <code>src/correction/pricing.py</code>. O DeepSeek cobra o dobro no horário de pico (dias úteis, 01h–04h e 06h–10h UTC, ou seja, 22h–1h e 3h–7h em Brasília), e o log registra a faixa de cada chamada (<code>price_window</code>). Modelos sem tabela registram só os tokens.</li>
 <li><strong>Langfuse (opcional):</strong> com <code>LANGFUSE_PUBLIC_KEY</code> e <code>LANGFUSE_SECRET_KEY</code> (o plano Hobby do Langfuse Cloud é gratuito), cada correção vira um trace com uma observação por chamada paga, e o painel soma tokens e custo por dia, modelo e modo. Sem as chaves, o SDK nem é carregado.</li>
 <li><strong>Travas de custo para o bot aberto ao público:</strong></li>
 <li><strong>Fotos por dia:</strong> <code>PHOTOS_PER_ESSAY</code> (3) por correção permitida. Cada foto é uma leitura paga do OCR, e o contador de correção só sobe na confirmação.</li>
@@ -644,9 +669,9 @@ CORRECTION_EFFORT=high
 <h2 id="lgpd-o-p-blico-menor-de-idade-">LGPD (o público é menor de idade)</h2>
 
 <ul>
-<li><strong>Consentimento explícito</strong> no primeiro contato, antes de qualquer processamento. O aceite fica guardado junto com a versão do termo (um hash do texto): o termo só volta a aparecer quando o texto muda, por exemplo ao trocar o provedor do LLM, e quem recusa a versão nova perde o aceite antigo. O termo nomeia os serviços externos por onde a redação passa e o país de cada um (Mistral, França; Jev, EUA, no modo híbrido; o provedor do LLM), avisa que eles podem manter cópias conforme as regras próprias e pede que menores de 18 leiam com um responsável.</li>
+<li><strong>Consentimento explícito</strong> no primeiro contato, antes de qualquer processamento. O aceite fica guardado junto com a versão do termo (um hash do texto): o termo só volta a aparecer quando o texto muda, por exemplo ao trocar o provedor de decisão ou do LLM, e quem recusa a versão nova perde o aceite antigo. O termo nomeia os serviços externos por onde a redação passa e o país de cada um (Mistral, França; Google Gemini Decision 2, EUA — ou Jev / TypeSafe AI, EUA — no modo híbrido; o provedor do LLM), avisa que eles podem manter cópias conforme as regras próprias e pede que menores de 18 leiam com um responsável.</li>
 <li>A <strong>foto é descartada</strong> logo após o OCR; o texto transcrito vive apenas no estado Redis, que <strong>expira em 45 min</strong>. Nada persiste após a correção (não há histórico).</li>
-<li>Na nota pelo <strong>modelo treinado</strong> (modos <code>hibrido</code> e <code>ambos</code>), o texto da redação (nunca a foto) também é enviado à API do Jev (TypeSafe AI). Confira os termos de tratamento de dados do provedor antes de usar esse modo com alunos.</li>
+<li>Na nota pelo <strong>modelo treinado</strong> (modos <code>hibrido</code> e <code>ambos</code>), o texto da redação (nunca a foto) também é enviado ao provedor de decisão configurado (<strong>Google Gemini Decision 2</strong> por padrão, ou <strong>Jev / TypeSafe AI</strong>). Confira os termos de tratamento de dados do provedor antes de usar esse modo com alunos.</li>
 <li>O <strong>Langfuse</strong>, se ligado, recebe só números de uso e custo (ver <a href="#custo-e-observabilidade">Custo e observabilidade</a>).</li>
 <li>O feedback deixa claro que a correção é feita por IA e que a nota é uma <strong>estimativa</strong> (no ENEM oficial são dois corretores humanos).</li>
 <li>Rate-limit diário (<code>ESSAY_DAILY_LIMIT</code>, default 10, e <code>PHOTOS_PER_ESSAY</code> fotos por correção) — controle de custo do fluxo OCR + LLM.</li>
@@ -654,7 +679,7 @@ CORRECTION_EFFORT=high
 
 <h2 id="rodando-local">Rodando local</h2>
 
-<p>Requisitos: Python 3.12, Docker, a chave do OCR (<code>MISTRAL_API_KEY</code>) e a do provedor de correção (no padrão, <code>DEEPSEEK_API_KEY</code>). O <a href="#modo-híbrido-experimental">modo híbrido</a> pede também <code>JEV_API_KEY</code> e os artefatos do modelo.</p>
+<p>Requisitos: Python 3.12, Docker, a chave do OCR (<code>MISTRAL_API_KEY</code>) e a do provedor de correção (no padrão, <code>DEEPSEEK_API_KEY</code>). O <a href="#modo-híbrido-experimental">modo híbrido</a> pede também <code>GOOGLE_API_KEY</code> (ou <code>JEV_API_KEY</code>, se usar <code>DECISION_PROVIDER=jev</code>) e os artefatos do modelo.</p>
 
 <p>O <code>Makefile</code> embrulha os comandos multi-passo (<code>make help</code> lista tudo). O único passo manual é preencher as chaves:</p>
 
@@ -786,31 +811,33 @@ make deploy                                        # build da imagem (Docker loc
 │   │
 │   └── correction/                       # OCR + correção por LLM
 │       ├── ocr.py                           # Mistral OCR + palavras de baixa confiança
-│       ├── pricing.py                        # custo em US$ por chamada (DeepSeek com pico/fora do pico; Jev)
+│       ├── pricing.py                        # custo em US$ por chamada (DeepSeek com pico/fora do pico; GD2 e Jev)
 │       ├── corrector.py                      # lógica comum de chamada ao provedor
 │       ├── interfaces.py                      # contrato ICorrector
 │       ├── factory.py                          # get_corrector(provider) — troca via CORRECTION_PROVIDER
 │       ├── providers/                           # gemini.py, claude.py, openai_compatible.py (openai/deepseek/maritaca)
 │       └── hybrid/                              # CORRECTION_MODE=hibrido ou ambos — ver "Modo híbrido"
-│           ├── jev.py                              # cliente da API do Jev (59 perguntas)
-│           ├── features.py, deterministic.py        # medidas do texto, iguais às do treino
+│           ├── decision_interfaces.py              # contrato agnóstico IDecisionClient + conversores de perguntas
+│           ├── decision_factory.py                 # get_decision_client(provider) — troca via DECISION_PROVIDER
+│           ├── decision_providers/                 # gemini_decision.py (padrão) e jev.py (alternativa plugável)
+│           ├── features.py, deterministic.py        # medidas do texto (94 colunas), iguais às do treino
 │           ├── model.py                              # previsão + calibração (artefatos fora do repo)
-│           ├── scoring.py                             # soma exata, portão de nota zero, checklist
+│           ├── scoring.py                             # soma exata, portão de nota zero, checklist (17 itens)
 │           └── pipeline.py                             # nota do modelo → notas fixas → feedback do LLM
 │
 ├── notebooks/
 │   ├── modelo_hibrido.ipynb     # o modelo do modo híbrido refeito do zero (dados → teste → paridade com o bot)
-│   ├── perguntas_jev.md          # as 59 perguntas do Jev e a coluna de cada uma
-│   ├── perguntas_jev.json         # as mesmas perguntas no formato da API, com a ordem das colunas
-│   ├── coletar_jev.py              # coleta as respostas do Jev com a sua chave e monta o CSV do notebook
+│   ├── perguntas_decisao.md      # as 33 perguntas do modelo de decisão e a coluna de cada uma
+│   ├── perguntas_decisao.json     # as mesmas perguntas no formato da API, com a ordem das 38 colunas
+│   ├── coletar_decisoes.py         # coleta as respostas (--provedor gemini_decision_2|jev) e monta o CSV do notebook
 │   ├── requirements.txt           # dependências do notebook (mesmas versões de numpy/scikit-learn do bot)
-│   └── data/                       # Essay-BR (CSV), Jev nas nota mil do AES-ENEM (sem texto) e a licença MIT do corpus
+│   └── data/                       # Essay-BR (CSV), decisões nas nota mil do AES-ENEM (sem texto) e a licença MIT do corpus
 │
 ├── scripts/
 │   └── simulate.py            # REPL de conversa com canal fake — E2E local sem provedor real
 │
 └── tests/
-    └── unit/                     # 174 testes puros — FakeRedis + FakeChannel, sem I/O
+    └── unit/                     # 181 testes puros — FakeRedis + FakeChannel, sem I/O
 </code></pre>
 </div>
 </div>
@@ -1285,10 +1312,12 @@ Meta/Telegram ──POST──▶ verify_signature ──▶ parse_inbound ─�
 <tr><td><strong>Despacho de job</strong></td><td><code>src/tasks.py</code></td><td><code>submit_job</code>/<code>worker_loop</code>: task asyncio (default) ou Azure Storage Queue + worker (scale-to-zero), por <code>QUEUE_BACKEND</code></td></tr>
 <tr><td><strong>Canais</strong></td><td><code>src/channels/</code></td><td><code>IMessagingChannel</code>: WhatsApp e Telegram; <em>parse</em> de entrada, envio de texto/botões, download de mídia, verificação de assinatura</td></tr>
 <tr><td><strong>Máquina de estados</strong></td><td><code>src/flow/</code></td><td>Fluxo da conversa (<code>states.py</code>) e handlers (<code>handlers.py</code>), com estado em Redis</td></tr>
-<tr><td><strong>OCR</strong></td><td><code>src/correction/ocr.py</code></td><td>Transcrição da foto da redação via Mistral OCR (<code>mistral-ocr-2512</code>, versão fixa: o <code>-latest</code> passou a apontar para o OCR 4, que degenera no fim do texto)</td></tr>
+<tr><td><strong>OCR</strong></td><td><code>src/correction/ocr.py</code></td><td>Transcrição da foto da redação via Mistral OCR (<code>mistral-ocr-latest</code>, com salvaguardas de degeneração/tabela; configurável para <code>mistral-ocr-2512</code>)</td></tr>
 <tr><td><strong>Correção</strong></td><td><code>src/correction/corrector.py</code></td><td>Monta o bloco dinâmico do prompt e delega ao provedor de LLM</td></tr>
-<tr><td><strong>Provedores</strong></td><td><code>src/correction/providers/</code></td><td>Implementações plugáveis: Gemini, Claude, OpenAI, DeepSeek, Maritaca</td></tr>
+<tr><td><strong>Provedores de LLM</strong></td><td><code>src/correction/providers/</code></td><td>Implementações plugáveis (<code>ICorrector</code>): Gemini, Claude, OpenAI, DeepSeek, Maritaca</td></tr>
+<tr><td><strong>Modo híbrido (ML)</strong></td><td><code>src/correction/hybrid/</code></td><td>Provedor de decisão plugável (<code>IDecisionClient</code>: <code>gemini_decision_2</code> default ou <code>jev</code>) + features (94 colunas) + ExtraTrees calibrado + portão de nota zero + checklist de pistas</td></tr>
 <tr><td><strong>Prompt</strong></td><td><code>src/prompts.py</code></td><td>Prompt do corretor ENEM (bloco estático + bloco dinâmico)</td></tr>
+<tr><td><strong>Observabilidade / Custos</strong></td><td><code>src/correction/pricing.py</code>, <code>src/observability.py</code>, <code>src/usage_alerts.py</code></td><td>Custo em US$ por chamada, Langfuse opcional (só números, OTel próprio) e alerta agregado ao dono</td></tr>
 <tr><td><strong>Rate-limit</strong></td><td><code>src/rate_limit.py</code></td><td>Limite diário de correções por aluno</td></tr>
 <tr><td><strong>Config</strong></td><td><code>src/config.py</code></td><td><code>pydantic-settings</code> — todas as variáveis de ambiente</td></tr>
 </table></div>
@@ -1316,7 +1345,7 @@ Aluno                         Bot
   │◀── preview do OCR ─────────┤   CONFIRMING
   │  [Editar texto]            │──▶ EDITING_TEXT (aluno ajusta a letra difícil)
   │◀── eco p/ confirmar ───────┤
-  │  [Corrigir agora]          │──▶ LLM + Matriz de correção do ENEM
+  │  [Modelo] ou [IA]          │──▶ nota pelo modelo de ML (híbrido) ou pelo LLM
   │◀── nota + feedback ────────┤   estado é limpo ANTES da entrega
 </code></pre>
 
@@ -1950,24 +1979,25 @@ Aluno                         Bot
 
 <h3 id="o-modo-h-brido-resolve-a-instabilidade-m">O modo híbrido resolve a instabilidade (medido)</h3>
 
-<p>No modo híbrido (README, "Modo híbrido"), a nota não vem do LLM: o Jev responde perguntas objetivas sobre a redação e um modelo de machine learning calcula a nota a partir delas. O modelo é <strong>determinístico</strong>, ou seja, as mesmas respostas dão sempre a mesma nota. A variação que sobra é só a do Jev, cujas respostas mudam pouco entre execuções (diferença média de 0,013 na probabilidade de cada pergunta).</p>
+<p>No modo híbrido (README, "Modo híbrido"), a nota não vem do LLM: um modelo de decisão (<strong>Google Gemini Decision 2</strong> por padrão, com 33 perguntas; ou <strong>Jev</strong>, mantido como alternativa plugável) responde perguntas objetivas sobre a redação e um modelo de machine learning (<code>ExtraTrees</code> calibrado) calcula a nota a partir delas. O modelo de ML é <strong>determinístico</strong>, ou seja, as mesmas respostas dão sempre a mesma nota. No Jev, sobrava uma pequena variação entre execuções (diferença média de 0,013 na probabilidade de cada pergunta); no <strong>Gemini Decision 2</strong>, o reteste de 50 redações teve <strong>100,0% de respostas idênticas</strong> (diferença média e máxima igual a <strong>0,0000</strong>), zerando a oscilação no texto digitado.</p>
 
-<p>Medido nas mesmas 30 redações do teste (<code>seed 7</code>, texto digitado, sem OCR), a partir de execuções reais já gravadas (<code>_local/scripts/jev_retest.py</code>, sem novas chamadas de API):</p>
+<p>Medido nas mesmas 30 redações do teste (<code>seed 7</code>, texto digitado, sem OCR) para Só LLM e Jev (<code>_local/scripts/jev_retest.py</code>), e em 50 redações do teste para o Gemini Decision 2 (<code>_local/scripts/gd2_compare.py</code>):</p>
 
 <div class="table-wrap"><table>
-<tr><th></th><th>Só LLM, raciocínio <code>low</code></th><th>Só LLM, raciocínio <code>max</code></th><th>Híbrido (Jev + modelo)</th></tr>
-<tr><td>Pares comparados</td><td>90</td><td>90</td><td>30</td></tr>
-<tr><td>Nota total idêntica</td><td>20%</td><td>23%</td><td><strong>93%</strong></td></tr>
-<tr><td>Diferença média na nota total</td><td>82 pontos</td><td>55 pontos</td><td><strong>2,7 pontos</strong></td></tr>
-<tr><td>Maior diferença</td><td>400</td><td>240</td><td><strong>40</strong></td></tr>
-<tr><td>Pares com diferença de 80 pontos ou mais</td><td>47%</td><td>33%</td><td><strong>0%</strong></td></tr>
-<tr><td>Competências que mudaram de nível</td><td>44%</td><td>28%</td><td><strong>2,7%</strong></td></tr>
+<tr><th></th><th>Só LLM (<code>low</code>)</th><th>Só LLM (<code>max</code>)</th><th>Híbrido (Jev)</th><th>Híbrido (<strong>Gemini Decision 2</strong>)</th></tr>
+<tr><td>Pares comparados</td><td>90</td><td>90</td><td>30</td><td>50</td></tr>
+<tr><td>Nota total idêntica</td><td>20%</td><td>23%</td><td>93%</td><td><strong>100%</strong></td></tr>
+<tr><td>Diferença média na nota total</td><td>82 pontos</td><td>55 pontos</td><td>2,7 pontos</td><td><strong>0,0 ponto</strong></td></tr>
+<tr><td>Maior diferença</td><td>400</td><td>240</td><td>40</td><td><strong>0</strong></td></tr>
+<tr><td>Pares com diferença de 80 pontos ou mais</td><td>47%</td><td>33%</td><td>0%</td><td><strong>0%</strong></td></tr>
+<tr><td>Competências que mudaram de nível</td><td>44%</td><td>28%</td><td>2,7%</td><td><strong>0%</strong></td></tr>
 </table></div>
 
 <p>Ressalvas:</p>
 <ul>
 <li><strong>Só LLM:</strong> DeepSeek V4 Flash (antes do V4.1), 3 execuções idênticas por redação, comparadas duas a duas. Com <code>high</code>, o nível usado hoje, foi remedido em 23/11/2026 em 50 redações corrigidas em dois dias diferentes: 22% de notas idênticas, diferença média de 55 pontos, 34% com 80 ou mais.</li>
-<li><strong>Híbrido:</strong> duas execuções reais do Jev sobre as mesmas redações. O modelo era a versão treinada em 600 redações, já com a calibração e as features de produção (sem textos motivadores). O modelo em produção hoje é treinado no corpus completo, mas a estabilidade vem do desenho (modelo determinístico), não do tamanho do treino. Remedido em 23/11/2026 com o modelo de produção (59 perguntas) em 100 redações, Jev ao vivo × respostas de 15/11: 79% de notas idênticas, diferença média de 11 pontos, 1% com 80 ou mais. A única mudança grande (280 pontos) foi a regra de nota zero, que zerou a redação numa execução e não na outra.</li>
+<li><strong>Híbrido (Jev):</strong> duas execuções reais do Jev sobre as mesmas redações (30 redações no piloto; remedido em 23/11/2026 com o modelo de 59 perguntas em 100 redações, Jev ao vivo × respostas de 15/11: 79% de notas idênticas, diferença média de 11 pontos, 1% com 80 ou mais por um flip do portão de nota zero).</li>
+<li><strong>Híbrido (Gemini Decision 2):</strong> reteste em 50 redações com 59 perguntas (<code>2.950</code> respostas comparadas): 100,0% idênticas, diferença máxima 0,0. Com o modelo final de 33 perguntas (94 features), além do determinismo total, o modelo atingiu QWK <strong>0,665</strong> (MAE <strong>88</strong>) contra corretores especialistas do AES-ENEM (superando especialista × especialista, QWK 0,629 / MAE 94) e média <strong>913</strong> nas 152 redações nota mil oficiais (99% ≥ 800, 0% < 700). Ver README, "Modo híbrido".</li>
 <li><strong>Sem OCR:</strong> uma foto diferente da mesma redação gera um texto um pouco diferente, e isso pode mudar a nota nos dois modos.</li>
 <li><strong>Estabilidade não é acurácia:</strong> um modelo que dá sempre a mesma nota errada também seria estável. Aqui as duas vieram juntas: no teste pareado de 100 redações, o híbrido também concordou mais com a nota real (QWK 0,76 contra 0,51; README, "Híbrido × só LLM").</li>
 </ul>
@@ -2154,11 +2184,12 @@ tokens_saída    ≈  a correção formatada (competências + feedback + reescri
 <p>|---|---|---:|---:|---:|</p>
 <p>| Só LLM | <code>high</code> | 10,9 mil | US$ 0,0066 | US$ 0,0132 |</p>
 <p>| Só LLM | <code>max</code> (padrão até 17/11/2026) | ~19 mil ¹ | ≈ US$ 0,012 | ≈ US$ 0,024 |</p>
-<p>| Híbrido (com o Jev) | <code>high</code> | 8,4 mil | US$ 0,0056 | US$ 0,0107 |</p>
+<p>| Híbrido (Gemini Decision 2, 33 perg. — padrão) | <code>high</code> | 8,4 mil | <strong>US$ 0,0058</strong> | <strong>US$ 0,0109</strong> |</p>
+<p>| Híbrido (Jev, 59 perg. — alternativa) | <code>high</code> | 8,4 mil | US$ 0,0056 | US$ 0,0107 |</p>
 </blockquote>
 <p>></p>
 <blockquote>
-<p>¹ Medido em 9 redações. O custo é ~95% tokens de saída, então o nível de raciocínio é a principal alavanca de custo. A comparação completa entre os modos está no README (Início), em "Híbrido × só LLM".</p>
+<p>¹ Medido em 9 redações. O custo é ~95% tokens de saída, então o nível de raciocínio é a principal alavanca de custo. A chamada de decisão em si custa <strong>US$ 0,00055</strong> no Gemini Decision 2 (33 perguntas; US$ 0,84/1k com 59 perguntas) e <strong>US$ 0,00040</strong> no Jev (59 perguntas). A comparação completa entre os modos e provedores está no README (Início), em "Modo híbrido" e "Híbrido × só LLM".</p>
 </blockquote>
 <p>></p>
 <blockquote>
@@ -2546,10 +2577,10 @@ tokens_saída    ≈  a correção formatada (competências + feedback + reescri
 <p>Aqui está a <strong>diferença mais importante</strong> em relação a um projeto de IA local: <strong>este sistema envia dados a serviços de IA de terceiros, no exterior.</strong></p>
 
 <ul>
-<li>⚠️ <strong>A foto vai para o OCR (Mistral)</strong> e <strong>o texto da redação vai para o provedor de LLM</strong> (Gemini/Claude/OpenAI/DeepSeek/Maritaca, conforme configurado). Isso configura <strong>transferência internacional</strong> (art. 33) e <strong>compartilhamento com operadores/subprocessadores</strong> — e precisa ser <strong>declarado ao titular</strong> no aviso de privacidade.</li>
-<li>✅ <strong>Mitigação por minimização:</strong> a foto é <strong>descartada logo após o OCR</strong>; o texto <strong>não é persistido</strong> pelo nosso sistema após a correção; <strong>não coletamos o nome</strong> do aluno. Reduz-se ao máximo o que trafega e por quanto tempo.</li>
+<li>⚠️ <strong>A foto vai para o OCR (Mistral, França)</strong>; <strong>o texto transcrito da redação (nunca a foto)</strong> vai para o <strong>provedor de decisão</strong> no modo híbrido (<strong>Google Gemini Decision 2</strong>, EUA, por padrão; ou <strong>Jev / TypeSafe AI</strong>, EUA, se configurado) e para o <strong>provedor de LLM</strong> (DeepSeek, China, no padrão; ou Gemini/Claude/OpenAI/Maritaca, conforme configurado). Isso configura <strong>transferência internacional</strong> (art. 33) e <strong>compartilhamento com operadores/subprocessadores</strong> — já declarados explicitamente no termo de consentimento versionado antes da primeira correção.</li>
+<li>✅ <strong>Mitigação por minimização:</strong> a foto é <strong>descartada logo após o OCR</strong>; o texto <strong>não é persistido</strong> pelo nosso sistema após a correção; <strong>não coletamos o nome</strong> do aluno; a observabilidade opcional (Langfuse) recebe <strong>apenas números</strong> (tokens, custo, tempo e modo), nunca texto nem identificador do aluno. Reduz-se ao máximo o que trafega e por quanto tempo.</li>
 <li>⚠️ <strong>Dependência das políticas dos provedores:</strong> é preciso escolher provedores com salvaguardas contratuais adequadas e, idealmente, com <strong>compromisso de não usar os dados para treinamento</strong>. Essa avaliação deve constar da documentação de conformidade.</li>
-<li>🔧 <strong>Alavanca de projeto:</strong> como o provedor é <strong>plugável por variável de ambiente</strong>, é possível selecionar (ou trocar) o provedor com base em critérios de privacidade — inclusive migrar para uma opção nacional (ex.: Maritaca) ou, no futuro, um modelo <em>self-hosted</em> para eliminar a transferência.</li>
+<li>🔧 <strong>Alavanca de projeto:</strong> tanto o provedor de LLM (<code>CORRECTION_PROVIDER</code>) quanto o provedor de decisão (<code>DECISION_PROVIDER</code>) são <strong>plugáveis por variável de ambiente</strong>, permitindo selecionar (ou trocar) provedores por critérios de privacidade, custo ou qualidade — inclusive migrar o LLM para uma opção nacional (ex.: Maritaca) ou rodar sem provedor de decisão externo (<code>CORRECTION_MODE=llm</code>).</li>
 </ul>
 
 <blockquote>
